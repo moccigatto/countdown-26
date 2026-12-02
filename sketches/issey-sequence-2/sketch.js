@@ -15,6 +15,11 @@ let pressStartY
 let isDragging = false
 let progress = 0;
 let speed = 0;
+const svgObject = new Image()
+svgObject.src = new URL("./assets/Frame 3.svg", import.meta.url).href
+const svgObjectX = canvas.width * 0.75
+const svgObjectY = canvas.height / 2
+const svgObjectScale = 1
 
 function drawCircle(x, y, radius) {
   ctx.beginPath()
@@ -95,19 +100,32 @@ function update(deltaTime) {
   ctx.lineTo(30, -currentLegLength)
   ctx.quadraticCurveTo(0, -currentLegLength-200, -100, -currentLegLength-200)
   ctx.lineWidth = 50 //how to change the line width of the curve only?
-  ctx.lineTo(-210, -currentLegLength-250)
+
   ctx.lineCap = "round"
   ctx.lineJoin = "round"
   ctx.stroke()
 
-  ctx.arc(-210, -currentLegLength-250, 50, 0, Math.PI * 2)
-  //ctx.fillStyle = "black"
+  ctx.beginPath()
+  ctx.arc(-120, -currentLegLength-230, 80, 0, Math.PI * 2)
+  ctx.fillStyle = "black"
+  ctx.fill()
 
   for(let i = 0; i <= addedCircleCount; i++)
-    drawCircle(-100, -currentLegLength-200, circleRadius * 0.75 ** i)
-
+    drawCircle(-50, -currentLegLength-250, circleRadius * 0.75 ** i)
 
   ctx.restore();
+
+  if(svgObject.complete && svgObject.naturalWidth > 0) {
+    const width = svgObject.naturalWidth * svgObjectScale
+    const height = svgObject.naturalHeight * svgObjectScale
+    ctx.drawImage(
+      svgObject,
+      svgObjectX - width-1000 ,
+      svgObjectY - height+330,
+      width/2,
+      height/2
+    )
+  }
 }
 
 run(update)
