@@ -64,7 +64,7 @@ function update(deltaTime) {
     speed += 2* deltaTime * progressSensitivity;
   }
   else{
-    speed -= 2 * deltaTime;
+    speed -= 10 * deltaTime;
   }
   previousMouseY = mouseY
   progress += speed* deltaTime;
@@ -92,16 +92,19 @@ function update(deltaTime) {
   ctx.beginPath()
   ctx.moveTo(0, 0)
   ctx.lineTo(kneeOffset, -currentLegLength/2)
-  ctx.lineTo(0, -currentLegLength)
-  ctx.quadraticCurveTo(0, -currentLegLength-200, -200, -currentLegLength-200)
+  ctx.lineTo(30, -currentLegLength)
+  ctx.quadraticCurveTo(0, -currentLegLength-200, -100, -currentLegLength-200)
   ctx.lineWidth = 50 //how to change the line width of the curve only?
   ctx.lineTo(-210, -currentLegLength-250)
   ctx.lineCap = "round"
   ctx.lineJoin = "round"
   ctx.stroke()
 
+  ctx.arc(-210, -currentLegLength-250, 50, 0, Math.PI * 2)
+  //ctx.fillStyle = "black"
+
   for(let i = 0; i <= addedCircleCount; i++)
-    drawCircle(-100, -200-currentLegLength, circleRadius * 0.75 ** i)
+    drawCircle(-100, -currentLegLength-200, circleRadius * 0.75 ** i)
 
 
   ctx.restore();
