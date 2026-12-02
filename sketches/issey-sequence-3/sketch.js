@@ -231,7 +231,7 @@ function update(dt) {
       const pt = points[i]
       ctx.lineTo((pt.x + pathOffsetX) * scale, pt.y * scale)
     }
-    ctx.strokeStyle = "black"
+    ctx.strokeStyle = "white"
     ctx.lineWidth = 5
     ctx.stroke()
 
