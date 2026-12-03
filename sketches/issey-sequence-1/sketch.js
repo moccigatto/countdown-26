@@ -13,6 +13,8 @@ const swingLength = 500
 const shortSwingLength = 260
 const shortSwingOffsetX = 90
 const shortSwingOffsetY = Math.sqrt(shortSwingLength ** 2 - shortSwingOffsetX ** 2)
+const angleTolerance = 3 * Math.PI / 180
+let eventTriggered = false
 
 const circle = physics.createBody({
   positionX: canvas.width / 2,
@@ -57,8 +59,33 @@ function update(dt) {
     bottom: canvas.height
   }
 
-  dragManager.update(input.getX(), input.getY(), input.isPressed())
+  if(!eventTriggered) {
+    dragManager.update(input.getX(), input.getY(), input.isPressed())
+  }
   physics.update(dt)
+
+  if(!eventTriggered) {
+    const longAngle = Math.atan2(
+      swingEnd.positionX - circle.positionX,
+      swingEnd.positionY - circle.positionY
+    )
+    const shortAngle = Math.atan2(
+      shortSwingEnd.positionX - circle.positionX,
+      shortSwingEnd.positionY - circle.positionY
+    )
+    const relativeAngle = Math.atan2(
+      Math.sin(shortAngle - longAngle),
+      Math.cos(shortAngle - longAngle)
+    )
+
+    if(Math.abs(longAngle) <= angleTolerance
+      && Math.abs(Math.abs(relativeAngle) - Math.PI / 4) <= angleTolerance) {
+      eventTriggered = true
+      for(const body of physics.bodies) {
+        body.isFixed = true
+      }
+    }
+  }
 
   ctx.fillStyle = "white"
   ctx.fillRect(0, 0, canvas.width, canvas.height)
@@ -77,20 +104,24 @@ function update(dt) {
   ctx.lineTo(shortSwingEnd.positionX, shortSwingEnd.positionY)
   ctx.stroke()
 
-  drawCircle(circle.positionX, circle.positionY, circleRadius)
+  const fillColor = eventTriggered ? "black" : "red"
+  const strokeColor = eventTriggered ? "black" : "white"
+  drawCircle(circle.positionX, circle.positionY, circleRadius, fillColor, strokeColor)
   drawCircle(
     circle.positionX,
     circle.positionY,
-    circleRadius / 2
+    circleRadius / 2,
+    fillColor,
+    strokeColor
   )
 }
 
-function drawCircle(x, y, radius) {
+function drawCircle(x, y, radius, fillColor, strokeColor) {
   ctx.beginPath()
   ctx.arc(x, y, radius, 0, Math.PI * 2)
-  ctx.fillStyle = "red"
+  ctx.fillStyle = fillColor
   ctx.fill()
-  ctx.strokeStyle = "white"
+  ctx.strokeStyle = strokeColor
   ctx.lineWidth = 5
   ctx.stroke()
 }

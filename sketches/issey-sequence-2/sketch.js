@@ -1,10 +1,11 @@
 import { createEngine } from "countdown-engine"
+import { solveLeg } from "./ik.ts"
 
 const { renderer, input, run, math } = createEngine()
 const { ctx, canvas } = renderer
 
 const notchCount = 10
-const circleRadius = 100
+const circleRadius = 120
 let addedCircleCount = 0
 let mouseAnchorY
 let circleAnchorY
@@ -15,6 +16,7 @@ let pressStartY
 let isDragging = false
 let progress = 0;
 let speed = 0;
+
 const svgObject = new Image()
 svgObject.src = new URL("./assets/Frame 3.svg", import.meta.url).href
 const svgObjectX = canvas.width * 0.75
@@ -87,31 +89,35 @@ function update(deltaTime) {
   ctx.strokeStyle = "black"
   ctx.lineWidth = 50
 
-  const legLengthMin = 100
+  const legLengthMin = 150
   const legLengthMax = 500
   const currentLegLength = math.lerp(legLengthMin, legLengthMax, progress)
   const kneeOffset = math.lerp(-200, 0, progress) // math.map()
   ctx.save();
-  ctx.translate(canvas.width / 2+100, canvas.height / 2+200)
+  ctx.translate(canvas.width / 2+80, canvas.height / 2+300)
 
   ctx.beginPath()
   ctx.moveTo(0, 0)
-  ctx.lineTo(kneeOffset, -currentLegLength/2)
+  const result = solveLeg({ x: 0, y: 0 }, { x: 30, y: -currentLegLength }, legLengthMax / 2, legLengthMax / 2, 1)
+  console.log(result)
+  ctx.lineTo(result.knee.x, result.knee.y)
   ctx.lineTo(30, -currentLegLength)
   ctx.quadraticCurveTo(0, -currentLegLength-200, -100, -currentLegLength-200)
-  ctx.lineWidth = 50 //how to change the line width of the curve only?
+  ctx.quadraticCurveTo(-100, -currentLegLength-200, -180, -currentLegLength-300)
+  
+  ctx.mo
+  
+
+  ctx.lineWidth = 50 
 
   ctx.lineCap = "round"
   ctx.lineJoin = "round"
   ctx.stroke()
 
-  ctx.beginPath()
-  ctx.arc(-120, -currentLegLength-230, 80, 0, Math.PI * 2)
-  ctx.fillStyle = "black"
-  ctx.fill()
+
 
   for(let i = 0; i <= addedCircleCount; i++)
-    drawCircle(-50, -currentLegLength-250, circleRadius * 0.75 ** i)
+    drawCircle(-50, -currentLegLength-300, circleRadius * 0.75 ** i)
 
   ctx.restore();
 
@@ -121,7 +127,7 @@ function update(deltaTime) {
     ctx.drawImage(
       svgObject,
       svgObjectX - width-1000 ,
-      svgObjectY - height+330,
+      svgObjectY - height+430 ,
       width/2,
       height/2
     )
