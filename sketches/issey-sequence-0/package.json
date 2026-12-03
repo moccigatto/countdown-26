@@ -1,8 +1,8 @@
 {
   "private": true,
   "sequence": {
-    "content": "0",
-    "author": "Sample",
+    "content": "3",
+    "author": "issey4",
     "disabled": true
   },
   "scripts": {
@@ -10,6 +10,8 @@
   },
   "dependencies": {
     "countdown-engine": "*",
-    "countdown-utils": "*"
+    "countdown-utils": "*",
+    "matter-js": "^0.20.0",
+    "poly-decomp": "^0.3.0"
   }
 }
