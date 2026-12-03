@@ -91,19 +91,24 @@ function update(deltaTime) {
   const legLengthMin = 150
   const legLengthMax = 500
   const currentLegLength = math.lerp(legLengthMin, legLengthMax, progress)
-  const kneeOffset = math.lerp(-200, 0, progress) // math.map()
   ctx.save();
   ctx.translate(canvas.width / 2+80, canvas.height / 2+300)
 
   ctx.beginPath()
   ctx.moveTo(0, 0)
   const result = solveLeg({ x: 0, y: 0 }, { x: 30, y: -currentLegLength }, legLengthMax / 2, legLengthMax / 2, 1)
-  console.log(result)
   ctx.lineTo(result.knee.x, result.knee.y)
   ctx.lineTo(30, -currentLegLength)
   ctx.quadraticCurveTo(0, -currentLegLength-200, -100, -currentLegLength-200)
-  ctx.quadraticCurveTo(-100, -currentLegLength-200, -180, -currentLegLength-300)
-  
+  ctx.moveTo(-100, -currentLegLength-200)
+  ctx.arc(-100, -currentLegLength-200, 40, 0, Math.PI * 2)
+
+  const tetherStart = { x: -100, y: -currentLegLength - 200 }
+  const tetherEnd = { x: -50, y: -currentLegLength - 300 }
+  const tether = solveLeg(tetherStart, tetherEnd, 180, 200, -1)
+  ctx.moveTo(tetherStart.x, tetherStart.y)
+  ctx.lineTo(tether.knee.x, tether.knee.y)
+  ctx.lineTo(tetherEnd.x, tetherEnd.y)
 
   ctx.lineWidth = 50 
 

@@ -127,3 +127,4 @@ function drawCircle(x, y, radius, fillColor, strokeColor) {
 }
 
 run(update)
+finish()
