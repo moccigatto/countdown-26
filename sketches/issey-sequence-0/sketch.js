@@ -4,6 +4,9 @@ import { createSequencePhysics } from "./physics.js"
 const { renderer, input, run } = createEngine()
 const { ctx, canvas } = renderer
 const physics = createSequencePhysics(canvas)
+const clipFlashDuration = 1.2
+let clipFlashElapsed = null
+let clipFlashTriggered = false
 
 function drawTopUShape(height, outline = false) {
   ctx.beginPath()
@@ -29,7 +32,8 @@ function drawTopUShape(height, outline = false) {
 }
 
 function drawShape(assetId, magnetsConnected) {
-  ctx.fillStyle = "black"
+  const isMagnet = assetId === "magnet" || assetId === "magnet2"
+  ctx.fillStyle = magnetsConnected && isMagnet ? "#ff0000" : "black"
 
   if(assetId === "object" || assetId === "magnet" || assetId === "magnet2") {
     drawTopUShape(
@@ -37,7 +41,7 @@ function drawShape(assetId, magnetsConnected) {
       assetId === "magnet2" && !magnetsConnected
     )
     if(assetId === "magnet" || assetId === "magnet2") {
-      ctx.fillStyle = assetId === "magnet" ? "#ff0000" : "black"
+      ctx.fillStyle = magnetsConnected || assetId === "magnet" ? "#ff0000" : "black"
       ctx.fillRect(0, 169, 49, 26)
       ctx.fillRect(126, 169, 49, 26)
       if(assetId === "magnet2" && !magnetsConnected) {
@@ -136,10 +140,28 @@ function drawObject(object) {
 
 function update(dt) {
   physics.update(dt, input.getX(), input.getY())
+  if(physics.magnetsConnected && !clipFlashTriggered) {
+    clipFlashTriggered = true
+    clipFlashElapsed = 0
+  }
 
   ctx.fillStyle = "white"
   ctx.fillRect(0, 0, canvas.width, canvas.height)
-  for(const object of physics.objects) drawObject(object)
+  for(const object of physics.objects) {
+    if(physics.magnetsConnected
+      && object.kind !== "magnet"
+      && object.kind !== "magnet2") continue
+    drawObject(object)
+  }
+
+  if(clipFlashElapsed !== null) {
+    const progress = Math.min(clipFlashElapsed / clipFlashDuration, 1)
+    const opacity = (1 - progress) ** 2
+    ctx.fillStyle = `rgba(255, 255, 255, ${opacity})`
+    ctx.fillRect(0, 0, canvas.width, canvas.height)
+    clipFlashElapsed += dt
+    if(progress >= 1) clipFlashElapsed = null
+  }
 }
 
 run(update)

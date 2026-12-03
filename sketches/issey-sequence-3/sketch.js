@@ -17,7 +17,9 @@ const autoSpeedPxPerSecond = 60
 const targetRushRate = 4
 const hoverStopRate = 5
 const pressedTargetDotDelaySeconds = 1.5
-const finalBlackDelay = pressedTargetDotDelaySeconds
+const finalPointDelaySeconds = 2
+const shrinkDurationSeconds = 1
+const wormBaseRadius = 80
 const introStartOffsetPx = 120
 const firstTargetDelaySeconds = 5
 
@@ -40,7 +42,9 @@ let movingToTargetDot = false;
 let movingTargetDistance = null;
 let movingTargetDotIndex = -1;
 let completionDelayRemaining = null;
-let wormIsBlack = false;
+let wormShrinking = false;
+let wormShrinkElapsed = 0;
+let rushEyeScale = 1;
 
 imgToPoints(svgImage, 12).then(pts=>{
 
@@ -134,7 +138,16 @@ function update(dt) {
 
   if(completionDelayRemaining !== null) {
     completionDelayRemaining = Math.max(0, completionDelayRemaining - dt);
-    if(completionDelayRemaining === 0) wormIsBlack = true;
+    if(completionDelayRemaining === 0) {
+      completionDelayRemaining = null;
+      wormShrinking = true;
+    }
+  }
+  if(wormShrinking) {
+    wormShrinkElapsed = Math.min(
+      shrinkDurationSeconds,
+      wormShrinkElapsed + Math.max(dt, 0)
+    );
   }
 
   pressedTargetDots = pressedTargetDots
@@ -189,7 +202,7 @@ function update(dt) {
       }
     }
 
-    if(completionDelayRemaining !== null || wormIsBlack) {
+    if(completionDelayRemaining !== null || wormShrinking) {
       velocityAlongLine = 0;
     } else if(movingToTargetDot) {
       const previousPosition = posAlongLine;
@@ -205,7 +218,7 @@ function update(dt) {
         velocityAlongLine = 0;
         movingToTargetDot = false;
         if(movingTargetDotIndex === 0) {
-          completionDelayRemaining = finalBlackDelay;
+          completionDelayRemaining = finalPointDelaySeconds;
         }
         movingTargetDistance = null;
         movingTargetDotIndex = -1;
@@ -231,8 +244,15 @@ function update(dt) {
     }
   }
 
+  const targetEyeScale = movingToTargetDot ? 1.6 : 1
+  rushEyeScale += (targetEyeScale - rushEyeScale) * (1 - Math.exp(-10 * dt))
+
   ctx.fillStyle = "white"
   ctx.fillRect(0, 0, canvas.width, canvas.height)
+  const wormShrinkScale = wormShrinking
+    ? 1 - wormShrinkElapsed / shrinkDurationSeconds
+    : 1
+  const wormRadius = wormBaseRadius * wormShrinkScale
 
   if(points.length > 1)
   {
@@ -265,14 +285,20 @@ function update(dt) {
     }
 
     const spacing = trailSpacing / scale
-    ctx.fillStyle = wormIsBlack ? "black" : "red"
+    ctx.fillStyle = "red"
     for(let i = 0; i < trailCount; i++) {
       const trailDistance = posAlongLine - spacing * (i + 1)
       if(trailDistance < 0) continue
       const trailPoint = getPointAtDistance(trailDistance)
 
       ctx.beginPath()
-      ctx.arc((trailPoint.x + pathOffsetX) * scale, trailPoint.y * scale, 80, 0, Math.PI * 2)
+      ctx.arc(
+        (trailPoint.x + pathOffsetX) * scale,
+        trailPoint.y * scale,
+        wormRadius,
+        0,
+        Math.PI * 2
+      )
       ctx.fill()
     }
   }
@@ -281,22 +307,35 @@ function update(dt) {
   if(point)
   {
     ctx.beginPath()
-    ctx.arc((point.x + pathOffsetX) * scale, point.y * scale, 80, 0, Math.PI * 2)
-    ctx.fillStyle = wormIsBlack ? "black" : "red"
+    ctx.arc(
+      (point.x + pathOffsetX) * scale,
+      point.y * scale,
+      wormRadius,
+      0,
+      Math.PI * 2
+    )
+    ctx.fillStyle = "red"
     ctx.fill()
 
     ctx.save()
     ctx.translate((point.x + pathOffsetX) * scale, point.y * scale)
+    const eyeScale = rushEyeScale * wormShrinkScale
     for(const eyeX of [-10, 10]) {
       ctx.beginPath()
-      ctx.arc(eyeX * scale, -12 * scale, 7 * scale, 0, Math.PI * 2)
+      ctx.arc(
+        eyeX * scale,
+        -12 * scale,
+        7 * scale * eyeScale,
+        0,
+        Math.PI * 2
+      )
       ctx.fillStyle = "white"
       ctx.fill()
     }
     ctx.restore()
   }
 
-  if(wormIsBlack) finish()
+  if(wormShrinking && wormShrinkElapsed >= shrinkDurationSeconds) finish()
 }
 
 run(update)

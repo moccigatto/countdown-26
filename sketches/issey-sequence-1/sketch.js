@@ -1,14 +1,14 @@
 import { createEngine } from "countdown-engine"
 import { DragManager } from "countdown-utils"
-import {XpbdPhysics}  from "./xpbdPhysics"
+import { bendAngle, XpbdPhysics } from "./xpbdPhysics"
 
-const { renderer, input, run } = createEngine()
+const { renderer, input, run, finish } = createEngine()
 const { ctx, canvas } = renderer
 
 const physics = new XpbdPhysics({
 	pixelPerMeter: 1000,
 })
-physics.gravityY = 109.81
+physics.gravityY = 20
 
 const dragManager = new DragManager()
 const circleRadius = 50
@@ -16,8 +16,13 @@ const swingLength = 500
 const shortSwingLength = 260
 const shortSwingOffsetX = 90
 const shortSwingOffsetY = Math.sqrt(shortSwingLength ** 2 - shortSwingOffsetX ** 2)
+const segmentLength = swingLength / 2
+const shortSegmentLength = shortSwingLength / 2
 const angleTolerance = 3 * Math.PI / 180
-let eventTriggered = false
+const contractionDuration = 5
+const redCircleTargetAngle = -Math.PI * 3 / 4
+const randomJointTurn = () => (Math.random() - 0.5) * Math.PI
+const randomActivationDelay = () => 1 + Math.random() * 4
 
 const circle = physics.createBody({
   positionX: canvas.width / 2,
@@ -26,40 +31,128 @@ const circle = physics.createBody({
   radius: circleRadius
 })
 
-const swingEnd = physics.createBody({
+const longJointTurn = randomJointTurn()
+const longSwingJoint = physics.createBody({
   positionX: circle.positionX,
-  positionY: circle.positionY + swingLength,
+  positionY: circle.positionY + segmentLength,
+  drag: 0.1,
+  radius: 10
+})
+
+const swingEnd = physics.createBody({
+  positionX: longSwingJoint.positionX + Math.sin(longJointTurn) * segmentLength,
+  positionY: longSwingJoint.positionY + Math.cos(longJointTurn) * segmentLength,
   drag: 0.1
+})
+
+const shortInitialAngle = Math.atan2(shortSwingOffsetX, shortSwingOffsetY)
+const shortJointTurn = randomJointTurn()
+const shortSwingJoint = physics.createBody({
+  positionX: circle.positionX + Math.sin(shortInitialAngle) * shortSegmentLength,
+  positionY: circle.positionY + Math.cos(shortInitialAngle) * shortSegmentLength,
+  drag: 0.1,
+  radius: 10
 })
 
 const shortSwingEnd = physics.createBody({
-  positionX: circle.positionX + shortSwingOffsetX,
-  positionY: circle.positionY + shortSwingOffsetY,
+  positionX: shortSwingJoint.positionX
+    + Math.sin(shortInitialAngle + shortJointTurn) * shortSegmentLength,
+  positionY: shortSwingJoint.positionY
+    + Math.cos(shortInitialAngle + shortJointTurn) * shortSegmentLength,
   drag: 0.1
 })
 
 physics.createLink({
   bodyA: circle,
+  bodyB: longSwingJoint,
+  distance: swingLength / 2,
+  stiffness: 1
+})
+
+physics.createLink({
+  bodyA: longSwingJoint,
   bodyB: swingEnd,
-  distance: swingLength,
+  distance: swingLength / 2,
   stiffness: 1
 })
 
 physics.createLink({
   bodyA: circle,
-  bodyB: shortSwingEnd,
-  distance: shortSwingLength,
+  bodyB: shortSwingJoint,
+  distance: shortSegmentLength,
   stiffness: 1
 })
 
-physics.createAngleConstraint({
-	  bodyA: swingEnd,
-	  bodyB: circle,
-	  bodyC: shortSwingEnd,
-	  angle: -Math.PI * 3 / 4,
-	  compliance: 0.0001,
-	  damping: 10
+physics.createLink({
+  bodyA: shortSwingJoint,
+  bodyB: shortSwingEnd,
+  distance: shortSegmentLength,
+  stiffness: 1
 })
+
+const articulationConstraints = [
+  physics.createAngleConstraint({
+    bodyA: circle,
+    bodyB: longSwingJoint,
+    bodyC: swingEnd,
+    minAngle: -Math.PI,
+    maxAngle: Math.PI,
+    compliance: 0.0001,
+    damping: 10
+  }),
+  physics.createAngleConstraint({
+    bodyA: circle,
+    bodyB: shortSwingJoint,
+    bodyC: shortSwingEnd,
+    minAngle: -Math.PI,
+    maxAngle: Math.PI,
+    compliance: 0.0001,
+    damping: 10
+  })
+]
+
+const redCircleAngleConstraint = physics.createAngleConstraint({
+  bodyA: swingEnd,
+  bodyB: circle,
+  bodyC: shortSwingEnd,
+  minAngle: -Math.PI,
+  maxAngle: Math.PI,
+  compliance: 0.0001,
+  damping: 10
+})
+
+const constraintActivationOrder = [
+  { constraint: redCircleAngleConstraint, angle: redCircleTargetAngle },
+  { constraint: articulationConstraints[0], angle: 0 },
+  { constraint: articulationConstraints[1], angle: 0 }
+]
+let activationIndex = 0
+let timeUntilActivation = randomActivationDelay()
+let contractionTime = 0
+let assemblyDropped = false
+
+function activateNextConstraint() {
+  const activation = constraintActivationOrder[activationIndex]
+  activation.constraint.minAngle = activation.angle
+  activation.constraint.maxAngle = activation.angle
+  activationIndex += 1
+  if(activationIndex < constraintActivationOrder.length) {
+    timeUntilActivation = randomActivationDelay()
+  }
+}
+
+function isFullyContracted() {
+  const angles = [
+    [bendAngle(swingEnd, circle, shortSwingEnd), redCircleTargetAngle],
+    [bendAngle(circle, longSwingJoint, swingEnd), 0],
+    [bendAngle(circle, shortSwingJoint, shortSwingEnd), 0]
+  ]
+
+  return angles.every(([current, target]) =>
+    Math.abs(Math.atan2(Math.sin(current - target), Math.cos(current - target)))
+      <= angleTolerance
+  )
+}
 
 dragManager.createDragObject({ target: circle })
 
@@ -68,34 +161,27 @@ function update(dt) {
     left: 0,
     right: canvas.width,
     top: 0,
-    bottom: canvas.height
+    ...(assemblyDropped ? {} : { bottom: canvas.height })
   }
 
-  if(!eventTriggered) {
+  if(activationIndex < constraintActivationOrder.length) {
+    timeUntilActivation -= dt
+    if(timeUntilActivation <= 0) activateNextConstraint()
+  }
+
+  if(!assemblyDropped) {
     dragManager.update(input.getX(), input.getY(), input.isPressed())
   }
   physics.update(dt)
 
-  if(!eventTriggered) {
-    const longAngle = Math.atan2(
-      swingEnd.positionX - circle.positionX,
-      swingEnd.positionY - circle.positionY
-    )
-    const shortAngle = Math.atan2(
-      shortSwingEnd.positionX - circle.positionX,
-      shortSwingEnd.positionY - circle.positionY
-    )
-    const relativeAngle = Math.atan2(
-      Math.sin(shortAngle - longAngle),
-      Math.cos(shortAngle - longAngle)
-    )
+  if(!assemblyDropped && activationIndex === constraintActivationOrder.length) {
+    contractionTime = isFullyContracted()
+      ? contractionTime + Math.max(dt, 0)
+      : 0
 
-    if(Math.abs(longAngle) <= angleTolerance
-      && Math.abs(Math.abs(relativeAngle) - Math.PI / 4) <= angleTolerance) {
-      eventTriggered = true
-      for(const body of physics.bodies) {
-        body.isFixed = true
-      }
+    if(contractionTime >= contractionDuration) {
+      assemblyDropped = true
+      circle.isFixed = false
     }
   }
 
@@ -104,6 +190,7 @@ function update(dt) {
 
   ctx.beginPath()
   ctx.moveTo(circle.positionX, circle.positionY)
+  ctx.lineTo(longSwingJoint.positionX, longSwingJoint.positionY)
   ctx.lineTo(swingEnd.positionX, swingEnd.positionY)
   ctx.strokeStyle = "black"
   ctx.lineWidth = circleRadius * 2
@@ -113,19 +200,36 @@ function update(dt) {
 
   ctx.beginPath()
   ctx.moveTo(circle.positionX, circle.positionY)
+  ctx.lineTo(shortSwingJoint.positionX, shortSwingJoint.positionY)
   ctx.lineTo(shortSwingEnd.positionX, shortSwingEnd.positionY)
   ctx.stroke()
 
-  const fillColor = eventTriggered ? "black" : "red"
-  const strokeColor = eventTriggered ? "black" : "white"
-  drawCircle(circle.positionX, circle.positionY, circleRadius, fillColor, strokeColor)
+  drawArticulation(longSwingJoint.positionX, longSwingJoint.positionY)
+  drawArticulation(shortSwingJoint.positionX, shortSwingJoint.positionY)
+
+  drawCircle(circle.positionX, circle.positionY, circleRadius, "red", "white")
   drawCircle(
     circle.positionX,
     circle.positionY,
     circleRadius / 2,
-    fillColor,
-    strokeColor
+    "red",
+    "white"
   )
+
+  if(assemblyDropped
+    && physics.bodies.every(body => body.positionY - body.radius > canvas.height)) {
+    finish()
+  }
+}
+
+function drawArticulation(x, y) {
+  ctx.beginPath()
+  ctx.arc(x, y, 10, 0, Math.PI * 2)
+  ctx.fillStyle = "white"
+  ctx.fill()
+  ctx.strokeStyle = "black"
+  ctx.lineWidth = 2
+  ctx.stroke()
 }
 
 function drawCircle(x, y, radius, fillColor, strokeColor) {
@@ -139,4 +243,3 @@ function drawCircle(x, y, radius, fillColor, strokeColor) {
 }
 
 run(update)
-finish()
