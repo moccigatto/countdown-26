@@ -1,11 +1,14 @@
 import { createEngine } from "countdown-engine"
-import { DragManager, VerletPhysics } from "countdown-utils"
+import { DragManager } from "countdown-utils"
+import {XpbdPhysics}  from "./xpbdPhysics"
 
 const { renderer, input, run } = createEngine()
 const { ctx, canvas } = renderer
 
-const physics = new VerletPhysics()
-physics.gravityY = 10000
+const physics = new XpbdPhysics({
+	pixelPerMeter: 1000,
+})
+physics.gravityY = 109.81
 
 const dragManager = new DragManager()
 const circleRadius = 50
@@ -47,6 +50,15 @@ physics.createLink({
   bodyB: shortSwingEnd,
   distance: shortSwingLength,
   stiffness: 1
+})
+
+physics.createAngleConstraint({
+	  bodyA: swingEnd,
+	  bodyB: circle,
+	  bodyC: shortSwingEnd,
+	  angle: -Math.PI * 3 / 4,
+	  compliance: 0.0001,
+	  damping: 10
 })
 
 dragManager.createDragObject({ target: circle })
