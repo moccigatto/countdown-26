@@ -48,7 +48,6 @@ function update(deltaTime) {
   if(input.isDown()) {
     mouseAnchorY = mouseY
     circleAnchorY = currentY
-    previousMouseY = mouseY
     pressStartX = input.getX()
     pressStartY = mouseY
     isDragging = false
@@ -65,15 +64,15 @@ function update(deltaTime) {
 
   const targetY = circleAnchorY + (mouseY - mouseAnchorY) * 0.5 ** addedCircleCount
   const constrainedY = Math.max(top, Math.min(targetY, top + travelRange))
-  const progressSensitivity = 0.5/ Math.max(addedCircleCount, 1)
+  const progressSensitivity = 0.1/ Math.max(addedCircleCount, 1)
 
-  if(input.isPressed() && isDragging && mouseY < previousMouseY) {
-    speed += 2* deltaTime * progressSensitivity;
+  if(input.hasStarted() && previousMouseY !== undefined && mouseY < previousMouseY) {
+    speed += 10* deltaTime * progressSensitivity;
   }
   else{
     speed -= 10 * deltaTime;
   }
-  previousMouseY = mouseY
+  if(input.hasStarted()) previousMouseY = mouseY
   progress += speed* deltaTime;
   progress = math.clamp(progress, 0, 1);
   if(progress === 0 || progress === 1){
@@ -104,8 +103,6 @@ function update(deltaTime) {
   ctx.lineTo(30, -currentLegLength)
   ctx.quadraticCurveTo(0, -currentLegLength-200, -100, -currentLegLength-200)
   ctx.quadraticCurveTo(-100, -currentLegLength-200, -180, -currentLegLength-300)
-  
-  ctx.mo
   
 
   ctx.lineWidth = 50 
