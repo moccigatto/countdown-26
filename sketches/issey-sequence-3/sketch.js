@@ -12,14 +12,14 @@ const targetDotRadius = 12
 const targetClickRadius = 32
 const pathOffsetX = 40
 const hoverPathRadius = 32
-const mouseFollowRange = 800
-const targetApproachRate = 2.5
-const hoverApproachRate = 1.3
+const cursorStopProximityPx = 160
+const autoSpeedPxPerSecond = 60
+const targetRushRate = 4
 const hoverStopRate = 5
-const finalBlackDelay = 1
+const pressedTargetDotDelaySeconds = 1.5
+const finalBlackDelay = pressedTargetDotDelaySeconds
 const introStartOffsetPx = 120
-const introTravelDistancePx = 200
-const introSpeedPxPerSecond = 90
+const firstTargetDelaySeconds = 5
 
 const svgImage = new Image()
 svgImage.src = "./assets/CURVE.svg"
@@ -29,11 +29,16 @@ let distances = []
 
 let posAlongLine = 0;
 let velocityAlongLine = 0;
-let introRemaining = introTravelDistancePx;
+let wormDirection = -1;
 let introStarted = false;
 let completedTargetDots = Array(targetDotCount).fill(false);
 let visibleTargetDot = -1;
+let targetDotDelayRemaining = firstTargetDelaySeconds;
+let pressedTargetDots = [];
+let pointerWasDown = false;
 let movingToTargetDot = false;
+let movingTargetDistance = null;
+let movingTargetDotIndex = -1;
 let completionDelayRemaining = null;
 let wormIsBlack = false;
 
@@ -123,10 +128,20 @@ function getNextAvailableTargetDot() {
 function update(dt) {
 
   const scale = canvas.width/1280 ;
+  const pointerDown = input.isDown();
+  const pointerPressed = pointerDown && !pointerWasDown;
+  pointerWasDown = pointerDown;
+
   if(completionDelayRemaining !== null) {
     completionDelayRemaining = Math.max(0, completionDelayRemaining - dt);
     if(completionDelayRemaining === 0) wormIsBlack = true;
   }
+
+  pressedTargetDots = pressedTargetDots
+    .map(dot => ({ ...dot, remaining: dot.remaining - dt }))
+    .filter(dot => dot.remaining > 0);
+
+  targetDotDelayRemaining = Math.max(0, targetDotDelayRemaining - dt);
   
   if(distances.length > 0 && points.length > 1)
   {
@@ -135,87 +150,83 @@ function update(dt) {
       posAlongLine = totalPathDistance + introStartOffsetPx / scale;
       introStarted = true;
     }
-    if(visibleTargetDot === -1) {
+    if(targetDotDelayRemaining === 0 && visibleTargetDot === -1) {
       visibleTargetDot = getNextAvailableTargetDot();
     }
 
-    if(introRemaining > 0) {
-      const step = Math.min(introRemaining, introSpeedPxPerSecond * dt);
-      introRemaining -= step;
-      posAlongLine -= step / scale;
-      if(introRemaining === 0) {
-        posAlongLine = totalPathDistance
-          + (introStartOffsetPx - introTravelDistancePx) / scale;
+    const closestPoint = closestPointOnLine(
+      points,
+      input.getX() / scale - pathOffsetX,
+      input.getY() / scale
+    );
+    const isHoveringPath = closestPoint.dist * scale <= hoverPathRadius;
+    const cursorPathPosition = math.lerp(
+      distances[closestPoint.index],
+      distances[closestPoint.index + 1],
+      closestPoint.t
+    );
+    const isCursorNearWorm =
+      Math.abs(cursorPathPosition - posAlongLine) * scale <= cursorStopProximityPx;
+
+    if(pointerPressed && visibleTargetDot !== -1) {
+      const clickedTargetDot = visibleTargetDot;
+      const target = getPointAtDistance(
+        getTargetDotDistance(clickedTargetDot, totalPathDistance)
+      );
+      const clickX = input.getX() / scale - pathOffsetX;
+      const clickY = input.getY() / scale;
+      if(math.dist(clickX, clickY, target.x, target.y) <= targetClickRadius) {
+        completedTargetDots[clickedTargetDot] = true;
+        pressedTargetDots.push({
+          index: clickedTargetDot,
+          remaining: pressedTargetDotDelaySeconds
+        });
+        movingTargetDotIndex = clickedTargetDot;
+        movingTargetDistance = getTargetDotDistance(clickedTargetDot, totalPathDistance);
+        movingToTargetDot = true;
+        wormDirection = movingTargetDistance >= posAlongLine ? 1 : -1;
+        visibleTargetDot = getNextAvailableTargetDot();
       }
-    } else if(completionDelayRemaining !== null || wormIsBlack) {
+    }
+
+    if(completionDelayRemaining !== null || wormIsBlack) {
       velocityAlongLine = 0;
-    } else {
-      if(input.isDown() && visibleTargetDot !== -1) {
-        const target = getPointAtDistance(
-          getTargetDotDistance(visibleTargetDot, totalPathDistance)
-        );
-        const clickX = input.getX() / scale - pathOffsetX;
-        const clickY = input.getY() / scale;
-        if(math.dist(clickX, clickY, target.x, target.y) <= targetClickRadius) {
-          movingToTargetDot = true;
+    } else if(movingToTargetDot) {
+      const previousPosition = posAlongLine;
+      const approach = 1 - Math.exp(-targetRushRate * dt);
+      posAlongLine += (movingTargetDistance - posAlongLine) * approach;
+      posAlongLine = math.clamp(posAlongLine, 0, totalPathDistance);
+      velocityAlongLine = dt > 0
+        ? (posAlongLine - previousPosition) / dt
+        : 0;
+
+      if(Math.abs((movingTargetDistance - posAlongLine) * scale) < 2) {
+        posAlongLine = movingTargetDistance;
+        velocityAlongLine = 0;
+        movingToTargetDot = false;
+        if(movingTargetDotIndex === 0) {
+          completionDelayRemaining = finalBlackDelay;
         }
+        movingTargetDistance = null;
+        movingTargetDotIndex = -1;
       }
+    } else {
+      const shouldStop = isHoveringPath && isCursorNearWorm;
+      const targetVelocity = shouldStop
+        ? 0
+        : wormDirection * autoSpeedPxPerSecond / scale;
+      const approach = 1 - Math.exp(-hoverStopRate * dt);
+      velocityAlongLine += (targetVelocity - velocityAlongLine) * approach;
+      posAlongLine += velocityAlongLine * dt;
 
-      if(movingToTargetDot) {
-        const targetPositionOnLine = getTargetDotDistance(
-          visibleTargetDot,
-          totalPathDistance
-        );
-        const distanceToTarget = targetPositionOnLine - posAlongLine;
-        const previousPosition = posAlongLine;
-        const approach = 1 - Math.exp(-targetApproachRate * dt);
-        posAlongLine += distanceToTarget * approach;
-        posAlongLine = math.clamp(posAlongLine, 0, totalPathDistance);
-        velocityAlongLine = dt > 0
-          ? (posAlongLine - previousPosition) / dt
-          : 0;
-
-        if(Math.abs((targetPositionOnLine - posAlongLine) * scale) < 2) {
-          posAlongLine = targetPositionOnLine;
-          velocityAlongLine = 0;
-          if(visibleTargetDot === 0) {
-            completionDelayRemaining = finalBlackDelay;
-          }
-          completedTargetDots[visibleTargetDot] = true;
-          visibleTargetDot = -1;
-          movingToTargetDot = false;
-        }
-      } else {
-        const closestPoint = closestPointOnLine(
-          points,
-          input.getX() / scale - pathOffsetX,
-          input.getY() / scale
-        );
-        const targetPositionOnLine = math.lerp(
-          distances[closestPoint.index],
-          distances[closestPoint.index + 1],
-          closestPoint.t
-        );
-        const isHoveringPath = closestPoint.dist * scale <= hoverPathRadius;
-        const isPathPointNearWorm =
-          Math.abs(targetPositionOnLine - posAlongLine) * scale <= mouseFollowRange;
-        if(isHoveringPath && isPathPointNearWorm) {
-          const previousPosition = posAlongLine;
-          const approach = 1 - Math.exp(-hoverApproachRate * dt);
-          posAlongLine += (targetPositionOnLine - posAlongLine) * approach;
-          posAlongLine = math.clamp(posAlongLine, 0, totalPathDistance);
-          velocityAlongLine = dt > 0
-            ? (posAlongLine - previousPosition) / dt
-            : 0;
-        } else {
-          const damping = Math.exp(-hoverStopRate * dt);
-          const coastDistance = velocityAlongLine * (1 - damping) / hoverStopRate;
-          const nextPosition = posAlongLine + coastDistance;
-          posAlongLine = math.clamp(nextPosition, 0, totalPathDistance);
-          velocityAlongLine = posAlongLine === nextPosition
-            ? velocityAlongLine * damping
-            : 0;
-        }
+      if(posAlongLine <= 0 && wormDirection < 0) {
+        posAlongLine = 0;
+        wormDirection = 1;
+        velocityAlongLine = 0;
+      } else if(posAlongLine >= totalPathDistance && wormDirection > 0) {
+        posAlongLine = totalPathDistance;
+        wormDirection = -1;
+        velocityAlongLine = 0;
       }
     }
   }
@@ -235,9 +246,11 @@ function update(dt) {
     ctx.lineWidth = 5
     ctx.stroke()
 
-    if(visibleTargetDot !== -1 && distances.length > 1) {
+    const targetDotsToDraw = pressedTargetDots.map(dot => dot.index);
+    if(visibleTargetDot !== -1) targetDotsToDraw.push(visibleTargetDot);
+    for(const targetDotIndex of targetDotsToDraw) {
       const targetDot = getPointAtDistance(
-        getTargetDotDistance(visibleTargetDot, distances[distances.length - 1])
+        getTargetDotDistance(targetDotIndex, distances[distances.length - 1])
       );
       ctx.beginPath()
       ctx.arc(
