@@ -6,7 +6,7 @@ const { ctx, canvas } = renderer
 
 const sceneWidth = 1280
 const sceneHeight = 720
-const contentZoom = 1.3
+const contentZoom = 0.5
 const notchCount = 10
 const circleRadius = 120
 const maximumWeight = 5
@@ -85,9 +85,7 @@ function cubicBezierPoint(start, control1, control2, end, t) {
 }
 
 function update(deltaTime) {
-  const scale = Math.min(canvas.width / sceneWidth, canvas.height / sceneHeight)
-  const offsetX = (canvas.width - sceneWidth * scale) / 2
-  const offsetY = (canvas.height - sceneHeight * scale) / 2
+  const { scale, offsetX, offsetY } = renderer.fitScene(sceneWidth, sceneHeight)
   const pointerX = (input.getX() - offsetX) / scale
   const pointerY = (input.getY() - offsetY) / scale
   const scenePointerX = (pointerX - sceneWidth / 2) / contentZoom + sceneWidth / 2

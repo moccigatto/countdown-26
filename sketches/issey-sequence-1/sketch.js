@@ -6,6 +6,7 @@ const { renderer, input, run, finish, audio, pixelRatio } = createEngine()
 const { ctx, canvas } = renderer
 const sceneWidth = 1280
 const sceneHeight = 720
+const objectScale = 0.35
 
 const physics = new XpbdPhysics({
 	pixelPerMeter: 1000,
@@ -13,10 +14,10 @@ const physics = new XpbdPhysics({
 physics.gravityY = 20
 
 const dragManager = new DragManager()
-const circleRadius = 50
-const swingLength = 700
-const shortSwingLength = 350
-const shortSwingOffsetX = 90
+const circleRadius = 50 * objectScale
+const swingLength = 700 * objectScale
+const shortSwingLength = 350 * objectScale
+const shortSwingOffsetX = 90 * objectScale
 const shortSwingOffsetY = Math.sqrt(shortSwingLength ** 2 - shortSwingOffsetX ** 2)
 const segmentLength = swingLength / 2
 const shortSegmentLength = shortSwingLength / 2
@@ -40,7 +41,7 @@ const longSwingJoint = physics.createBody({
   positionX: circle.positionX,
   positionY: circle.positionY + segmentLength,
   drag: 0.1,
-  radius: 10
+  radius: 10 * objectScale
 })
 
 const swingEnd = physics.createBody({
@@ -55,7 +56,7 @@ const shortSwingJoint = physics.createBody({
   positionX: circle.positionX + Math.sin(shortInitialAngle) * shortSegmentLength,
   positionY: circle.positionY + Math.cos(shortInitialAngle) * shortSegmentLength,
   drag: 0.1,
-  radius: 10
+  radius: 10 * objectScale
 })
 
 const shortSwingEnd = physics.createBody({
@@ -164,7 +165,7 @@ function isFullyContracted() {
 dragManager.createDragObject({
   target: circle,
   isOverlapping: (mouseX, mouseY) => {
-    const scale = Math.min(canvas.width / sceneWidth, canvas.height / sceneHeight)
+    const { scale } = renderer.fitScene(sceneWidth, sceneHeight)
     const hitRadius = Math.max(circleRadius, 22 * pixelRatio / scale)
     return Math.hypot(
       circle.positionX - mouseX,
@@ -174,9 +175,7 @@ dragManager.createDragObject({
 })
 
 function update(dt) {
-  const scale = Math.min(canvas.width / sceneWidth, canvas.height / sceneHeight)
-  const offsetX = (canvas.width - sceneWidth * scale) / 2
-  const offsetY = (canvas.height - sceneHeight * scale) / 2
+  const { scale, offsetX, offsetY } = renderer.fitScene(sceneWidth, sceneHeight)
 
   physics.bounds = {
     left: 0,
@@ -255,11 +254,11 @@ function update(dt) {
 
 function drawArticulation(x, y) {
   ctx.beginPath()
-  ctx.arc(x, y, 10, 0, Math.PI * 2)
+  ctx.arc(x, y, 10 * objectScale, 0, Math.PI * 2)
   ctx.fillStyle = "white"
   ctx.fill()
   ctx.strokeStyle = "black"
-  ctx.lineWidth = 2
+  ctx.lineWidth = 2 * objectScale
   ctx.stroke()
 }
 
@@ -269,7 +268,7 @@ function drawCircle(x, y, radius, fillColor, strokeColor) {
   ctx.fillStyle = fillColor
   ctx.fill()
   ctx.strokeStyle = strokeColor
-  ctx.lineWidth = 5
+  ctx.lineWidth = 5 * objectScale
   ctx.stroke()
 }
 

@@ -4,7 +4,11 @@ import { imgToPoints } from "./svgparse.ts"
 const { renderer, run, math, input, finish, audio, pixelRatio } = createEngine()
 const { ctx, canvas } = renderer
 
-const trailCount = 500
+const sceneWidth = 1280
+const sceneHeight = 720
+const contentZoom = 0.7
+
+const trailCount = 300
 const trailSpacing = -5
 const targetDotCount = 5
 const targetDotEndFraction = 0.7
@@ -156,11 +160,12 @@ function updateSpeedMultiplier(dt) {
 }
 
 function update(dt) {
-  const scale = Math.min(canvas.height/720, canvas.width/1280) ;
-  const offsetX = (canvas.width - 1280 * scale) / 2
-  const offsetY = (canvas.height - 720 * scale) / 2
-  const pointerX = (input.getX() - offsetX) / scale
-  const pointerY = (input.getY() - offsetY) / scale
+  const { scale: sceneScale, offsetX, offsetY } = renderer.fitScene(sceneWidth, sceneHeight)
+  const scale = sceneScale * contentZoom
+  const contentOffsetX = offsetX + sceneWidth * (sceneScale - scale) / 2
+  const contentOffsetY = offsetY + sceneHeight * (sceneScale - scale) / 2
+  const pointerX = (input.getX() - contentOffsetX) / scale
+  const pointerY = (input.getY() - contentOffsetY) / scale
   const clickRadius = Math.max(targetClickRadius, 22 * pixelRatio / scale)
   const speedMultiplier = updateSpeedMultiplier(Math.max(dt, 0))
   const pointerDown = input.isDown();
@@ -315,7 +320,7 @@ function update(dt) {
   ctx.fillStyle = "white"
   ctx.fillRect(0, 0, canvas.width, canvas.height)
   ctx.save()
-  ctx.translate(offsetX, offsetY)
+  ctx.translate(contentOffsetX, contentOffsetY)
   const wormShrinkScale = wormShrinking
     ? 1 - wormShrinkElapsed / shrinkDurationSeconds
     : 1

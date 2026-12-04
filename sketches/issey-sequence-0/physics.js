@@ -4,8 +4,8 @@ export function createSequencePhysics(canvas) {
   const commonSvgSize = Math.min(300, canvas.width / 8, canvas.height / 5)
   const initialObjectCount = 30
   const gravityPxPerSecondSquared = 1000
-  const magnetRange = commonSvgSize * 2
-  const maximumMagnetForce = 0.2
+  const magnetRange = commonSvgSize * 1
+  const maximumMagnetForce = 0.01
   const maximumGrabSpeed = commonSvgSize * 30
   const magnetCaptureDistance = 40
   const magnetAlignmentTolerance = 1
