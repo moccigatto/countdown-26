@@ -192,6 +192,51 @@ export function createSequencePhysics(canvas) {
     }
   }
 
+  function moveMagnetToClearSpawn(magnet) {
+    const body = magnet.body
+    const otherBodies = objects
+      .filter(object => object !== magnet)
+      .map(object => object.body)
+    const margin = Math.min(commonSvgSize * 0.75, canvas.width / 2, canvas.height / 2)
+    const gridStep = commonSvgSize * 0.4
+    const candidates = []
+    const offsetX = Math.random() * gridStep
+    const offsetY = Math.random() * gridStep
+    let bestPosition
+    let bestAngle
+    let fewestCollisions = Infinity
+
+    for(let y = margin + offsetY; y <= canvas.height - margin; y += gridStep) {
+      for(let x = margin + offsetX; x <= canvas.width - margin; x += gridStep) {
+        candidates.push({ x, y })
+      }
+    }
+    for(let index = candidates.length - 1; index > 0; index--) {
+      const swapIndex = Math.floor(Math.random() * (index + 1))
+      const candidate = candidates[index]
+      candidates[index] = candidates[swapIndex]
+      candidates[swapIndex] = candidate
+    }
+
+    for(const position of candidates) {
+      const angle = Math.random() * Math.PI * 2
+      Matter.Body.setPosition(body, position)
+      Matter.Body.setAngle(body, angle)
+
+      const collisionCount = Matter.Query.collides(body, otherBodies).length
+      if(collisionCount === 0) return
+
+      if(collisionCount < fewestCollisions) {
+        fewestCollisions = collisionCount
+        bestPosition = position
+        bestAngle = angle
+      }
+    }
+
+    Matter.Body.setPosition(body, bestPosition)
+    Matter.Body.setAngle(body, bestAngle)
+  }
+
   function createWalls() {
     const thickness = Math.max(40, commonSvgSize)
     walls = [
@@ -451,6 +496,7 @@ export function createSequencePhysics(canvas) {
     createBody(assetId, spawnPositions[i], "object")
   }
   magnet2 = createBody("magnet2", createRandomMagnetPosition(), "magnet2")
+  moveMagnetToClearSpawn(magnet2)
 
   return {
     commonSvgSize,
