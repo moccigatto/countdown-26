@@ -12,8 +12,8 @@ physics.gravityY = 20
 
 const dragManager = new DragManager()
 const circleRadius = 50
-const swingLength = 500
-const shortSwingLength = 260
+const swingLength = 700
+const shortSwingLength = 350
 const shortSwingOffsetX = 90
 const shortSwingOffsetY = Math.sqrt(shortSwingLength ** 2 - shortSwingOffsetX ** 2)
 const segmentLength = swingLength / 2

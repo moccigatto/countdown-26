@@ -154,9 +154,24 @@ export class SequenceRunner extends EventTarget {
 
   async restart() {
 
-    const startContentSequences = this.sequencesFiltered.filter(s => s.content === this.startContent)
+    const hasConfiguredStart = this.sequencesFiltered.some(s => s.content === this.startContent)
+    const startContent = hasConfiguredStart
+      ? this.startContent
+      : this.sequencesFiltered[0]?.content
+    if (startContent === undefined) {
+      console.error("Can't restart because the current filter has no sequences")
+      return
+    }
+
+    if (!hasConfiguredStart) {
+      console.warn(
+        `Can't find start sequence with content ${this.startContent}; starting with content ${startContent} instead`
+      )
+    }
+
+    const startContentSequences = this.sequencesFiltered.filter(s => s.content === startContent)
     if (startContentSequences.length <= 0) {
-      console.error("Can't find start sequence with content:", this.startContent, "sequences: ", this.sequences)
+      console.error("Can't find start sequence with content:", startContent, "sequences: ", this.sequences)
       return
     }
     const sequence = startContentSequences[Math.floor(Math.random() * startContentSequences.length)]

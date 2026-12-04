@@ -6,6 +6,13 @@ const { ctx, canvas } = renderer
 
 const notchCount = 10
 const circleRadius = 120
+const maximumWeight = 5
+const finalAnimationDuration = 1.8
+const throwReleaseProgress = 0.55
+const throwFlightDuration = 0.4
+const armAlignmentProgress = 0.82
+const armUpperLength = 180
+const armLowerLength = 200
 let addedCircleCount = 0
 let mouseAnchorY
 let circleAnchorY
@@ -16,6 +23,9 @@ let pressStartY
 let isDragging = false
 let progress = 0;
 let speed = 0;
+let finalAnimationStarted = false
+let finalAnimationElapsed = 0
+let throwReleasePosition
 
 const svgObject = new Image()
 svgObject.src = new URL("./assets/Frame 3.svg", import.meta.url).href
@@ -33,6 +43,30 @@ function drawCircle(x, y, radius) {
   ctx.stroke()
 }
 
+function easeFastSlowFast(value) {
+  if(value <= 0.5) return 0.5 * (1 - (1 - 2 * value) ** 4)
+  return 0.5 + 0.5 * (2 * value - 1) ** 4
+}
+
+function smootherStep(value) {
+  const t = Math.max(0, Math.min(1, value))
+  return t ** 3 * (t * (t * 6 - 15) + 10)
+}
+
+function cubicBezierPoint(start, control1, control2, end, t) {
+  const inverse = 1 - t
+  return {
+    x: inverse ** 3 * start.x
+      + 3 * inverse ** 2 * t * control1.x
+      + 3 * inverse * t ** 2 * control2.x
+      + t ** 3 * end.x,
+    y: inverse ** 3 * start.y
+      + 3 * inverse ** 2 * t * control1.y
+      + 3 * inverse * t ** 2 * control2.y
+      + t ** 3 * end.y
+  }
+}
+
 function update(deltaTime) {
   const travelRange = canvas.height / 5
   const top = (canvas.height - travelRange) / 2
@@ -45,7 +79,7 @@ function update(deltaTime) {
     circleAnchorY = currentY = centerY
   }
 
-  if(input.isDown()) {
+  if(input.isDown() && !finalAnimationStarted) {
     mouseAnchorY = mouseY
     circleAnchorY = currentY
     pressStartX = input.getX()
@@ -53,34 +87,44 @@ function update(deltaTime) {
     isDragging = false
   }
 
-  if(input.isPressed() || input.isUp()) {
+  if((input.isPressed() || input.isUp()) && !finalAnimationStarted) {
     const dragDistance = Math.hypot(
       input.getX() - pressStartX,
       mouseY - pressStartY
     )
     if(dragDistance >= 8 * window.devicePixelRatio) isDragging = true
   }
-  if(input.isUp() && !isDragging && addedCircleCount < 5) addedCircleCount++
-
-  const targetY = circleAnchorY + (mouseY - mouseAnchorY) * 0.5 ** addedCircleCount
-  const constrainedY = Math.max(top, Math.min(targetY, top + travelRange))
-  const progressSensitivity = 0.1/ Math.max(addedCircleCount, 1)
-
-  if(input.hasStarted() && previousMouseY !== undefined && mouseY < previousMouseY) {
-    speed += 10* deltaTime * progressSensitivity;
+  if(input.isUp() && !isDragging && addedCircleCount < maximumWeight) {
+    addedCircleCount++
+    if(addedCircleCount === maximumWeight) {
+      finalAnimationStarted = true
+      progress = 0
+      speed = 0
+    }
   }
-  else{
-    speed -= 10 * deltaTime;
-  }
-  if(input.hasStarted()) previousMouseY = mouseY
-  progress += speed* deltaTime;
-  progress = math.clamp(progress, 0, 1);
-  if(progress === 0 || progress === 1){
-    speed = 0;
-  }
-  
 
-  currentY = constrainedY
+  if(!finalAnimationStarted) {
+    const targetY = circleAnchorY + (mouseY - mouseAnchorY) * 0.5 ** addedCircleCount
+    const constrainedY = Math.max(top, Math.min(targetY, top + travelRange))
+    const progressSensitivity = 0.1 / Math.max(addedCircleCount, 1)
+
+    if(input.hasStarted() && previousMouseY !== undefined && mouseY < previousMouseY) {
+      speed += 10 * deltaTime * progressSensitivity
+    }
+    else {
+      speed -= 10 * deltaTime
+    }
+    if(input.hasStarted()) previousMouseY = mouseY
+    progress += speed * deltaTime
+    progress = math.clamp(progress, 0, 1)
+    if(progress === 0 || progress === 1) speed = 0
+    currentY = constrainedY
+  } else {
+    finalAnimationElapsed = Math.min(
+      finalAnimationElapsed + Math.max(deltaTime, 0),
+      finalAnimationDuration
+    )
+  }
 
   ctx.fillStyle = "white"
   ctx.fillRect(0, 0, canvas.width, canvas.height)
@@ -90,25 +134,113 @@ function update(deltaTime) {
 
   const legLengthMin = 150
   const legLengthMax = 500
+  const animationProgress = finalAnimationStarted
+    ? math.clamp(finalAnimationElapsed / finalAnimationDuration, 0, 1)
+    : 0
+  const easedAnimationProgress = easeFastSlowFast(animationProgress)
+  if(finalAnimationStarted) progress = easedAnimationProgress
   const currentLegLength = math.lerp(legLengthMin, legLengthMax, progress)
+  const waist = {
+    x: math.lerp(30, -35, easedAnimationProgress),
+    y: -currentLegLength + math.lerp(0, 370, easedAnimationProgress)
+  }
+  const curveControl1 = {
+    x: waist.x + math.lerp(-20, 80, easedAnimationProgress),
+    y: waist.y + math.lerp(-200 / 3, -180, easedAnimationProgress)
+  }
+  const curveControl2 = {
+    x: waist.x + math.lerp(-190 / 3, -50, easedAnimationProgress),
+    y: waist.y + math.lerp(-200, -160, easedAnimationProgress)
+  }
+  const head = {
+    x: waist.x + math.lerp(-130, -150, easedAnimationProgress),
+    y: waist.y + math.lerp(-200, -160, easedAnimationProgress)
+  }
+  const attachedWeight = { x: head.x + 50, y: head.y - 100 }
+  const armPreparationProgress = finalAnimationStarted
+    ? smootherStep(math.clamp(animationProgress / throwReleaseProgress, 0, 1))
+    : 0
+  const armTarget = {
+    x: attachedWeight.x + 70 * armPreparationProgress,
+    y: attachedWeight.y - 40 * armPreparationProgress
+  }
+  if(finalAnimationStarted
+    && animationProgress >= throwReleaseProgress
+    && throwReleasePosition === undefined) {
+    throwReleasePosition = { x: armTarget.x, y: armTarget.y }
+  }
+  const releaseArmsTarget = throwReleasePosition ?? armTarget
+  const armAlignment = throwReleasePosition
+    ? smootherStep(math.clamp(
+      (animationProgress - armAlignmentProgress) / (1 - armAlignmentProgress),
+      0,
+      1
+    ))
+    : 0
+  const alignedArmElbow = cubicBezierPoint(waist, curveControl1, curveControl2, head, 0.58)
+  const alignedArmsTarget = cubicBezierPoint(waist, curveControl1, curveControl2, head, 0.16)
+  const armsTarget = {
+    x: math.lerp(releaseArmsTarget.x, alignedArmsTarget.x, armAlignment),
+    y: math.lerp(releaseArmsTarget.y, alignedArmsTarget.y, armAlignment)
+  }
+  let weight = armTarget
+  if(throwReleasePosition) {
+    const elapsedSinceRelease = Math.max(
+      0,
+      finalAnimationElapsed - throwReleaseProgress * finalAnimationDuration
+    )
+    const landingX = throwReleasePosition.x + canvas.width * 0.2
+    const flightProgress = math.clamp(elapsedSinceRelease / throwFlightDuration, 0, 1)
+
+    if(elapsedSinceRelease < throwFlightDuration) {
+      weight = {
+        x: math.lerp(throwReleasePosition.x, landingX, flightProgress),
+        y: math.lerp(throwReleasePosition.y, -circleRadius, flightProgress)
+      }
+    } else {
+      const rollDuration = Math.max(
+        finalAnimationDuration - throwReleaseProgress * finalAnimationDuration - throwFlightDuration,
+        1e-6
+      )
+      const rollProgress = math.clamp(
+        (elapsedSinceRelease - throwFlightDuration) / rollDuration,
+        0,
+        1
+      )
+      weight = {
+        x: landingX + canvas.width * 0.45 * rollProgress,
+        y: -circleRadius
+      }
+    }
+  }
+
   ctx.save();
   ctx.translate(canvas.width / 2+80, canvas.height / 2+300)
 
   ctx.beginPath()
   ctx.moveTo(0, 0)
-  const result = solveLeg({ x: 0, y: 0 }, { x: 30, y: -currentLegLength }, legLengthMax / 2, legLengthMax / 2, 1)
+  const result = solveLeg({ x: 0, y: 0 }, waist, legLengthMax / 2, legLengthMax / 2, 1)
   ctx.lineTo(result.knee.x, result.knee.y)
-  ctx.lineTo(30, -currentLegLength)
-  ctx.quadraticCurveTo(0, -currentLegLength-200, -100, -currentLegLength-200)
-  ctx.moveTo(-100, -currentLegLength-200)
-  ctx.arc(-100, -currentLegLength-200, 40, 0, Math.PI * 2)
+  ctx.lineTo(waist.x, waist.y)
+  ctx.bezierCurveTo(
+    curveControl1.x,
+    curveControl1.y,
+    curveControl2.x,
+    curveControl2.y,
+    head.x,
+    head.y
+  )
+  ctx.moveTo(head.x, head.y)
+  ctx.arc(head.x, head.y, 40, 0, Math.PI * 2)
 
-  const tetherStart = { x: -100, y: -currentLegLength - 200 }
-  const tetherEnd = { x: -50, y: -currentLegLength - 300 }
-  const tether = solveLeg(tetherStart, tetherEnd, 180, 200, -1)
-  ctx.moveTo(tetherStart.x, tetherStart.y)
-  ctx.lineTo(tether.knee.x, tether.knee.y)
-  ctx.lineTo(tetherEnd.x, tetherEnd.y)
+  const tether = solveLeg(head, armsTarget, armUpperLength, armLowerLength, -1)
+  const armElbow = {
+    x: math.lerp(tether.knee.x, alignedArmElbow.x, armAlignment),
+    y: math.lerp(tether.knee.y, alignedArmElbow.y, armAlignment)
+  }
+  ctx.moveTo(head.x, head.y)
+  ctx.lineTo(armElbow.x, armElbow.y)
+  ctx.lineTo(armsTarget.x, armsTarget.y)
 
   ctx.lineWidth = 50 
 
@@ -116,10 +248,8 @@ function update(deltaTime) {
   ctx.lineJoin = "round"
   ctx.stroke()
 
-
-
   for(let i = 0; i <= addedCircleCount; i++)
-    drawCircle(-50, -currentLegLength-300, circleRadius * 0.75 ** i)
+    drawCircle(weight.x, weight.y, circleRadius * 0.75 ** i)
 
   ctx.restore();
 

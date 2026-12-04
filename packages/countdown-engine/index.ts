@@ -62,6 +62,13 @@ export function createEngine() {
         }
     }
 
+    window.addEventListener("keydown", (event) => {
+        if (event.key === "Enter" && iframeClient.getState() === iframeClient.STATE.RUNNING) {
+            event.preventDefault()
+            finish()
+        }
+    }, { capture: true })
+
     return {
         renderer,
         audio,
