@@ -2,8 +2,10 @@ import { createEngine } from "countdown-engine"
 import { DragManager } from "countdown-utils"
 import { bendAngle, XpbdPhysics } from "./xpbdPhysics"
 
-const { renderer, input, run, finish, audio } = createEngine()
+const { renderer, input, run, finish, audio, pixelRatio } = createEngine()
 const { ctx, canvas } = renderer
+const sceneWidth = 1280
+const sceneHeight = 720
 
 const physics = new XpbdPhysics({
 	pixelPerMeter: 1000,
@@ -27,8 +29,8 @@ const articulationSound = await audio.load("assets/sound 1.wav")
 const releaseSound = await audio.load("assets/sound 2.wav")
 
 const circle = physics.createBody({
-  positionX: canvas.width / 2,
-  positionY: canvas.height / 2,
+  positionX: sceneWidth / 2,
+  positionY: sceneHeight / 2,
   isFixed: true,
   radius: circleRadius
 })
@@ -159,14 +161,28 @@ function isFullyContracted() {
   )
 }
 
-dragManager.createDragObject({ target: circle })
+dragManager.createDragObject({
+  target: circle,
+  isOverlapping: (mouseX, mouseY) => {
+    const scale = Math.min(canvas.width / sceneWidth, canvas.height / sceneHeight)
+    const hitRadius = Math.max(circleRadius, 22 * pixelRatio / scale)
+    return Math.hypot(
+      circle.positionX - mouseX,
+      circle.positionY - mouseY
+    ) <= hitRadius
+  }
+})
 
 function update(dt) {
+  const scale = Math.min(canvas.width / sceneWidth, canvas.height / sceneHeight)
+  const offsetX = (canvas.width - sceneWidth * scale) / 2
+  const offsetY = (canvas.height - sceneHeight * scale) / 2
+
   physics.bounds = {
     left: 0,
-    right: canvas.width,
+    right: sceneWidth,
     top: 0,
-    ...(assemblyDropped ? {} : { bottom: canvas.height })
+    ...(assemblyDropped ? {} : { bottom: sceneHeight })
   }
 
   if(activationIndex < constraintActivationOrder.length) {
@@ -175,7 +191,11 @@ function update(dt) {
   }
 
   if(!assemblyDropped) {
-    dragManager.update(input.getX(), input.getY(), input.isPressed())
+    dragManager.update(
+      (input.getX() - offsetX) / scale,
+      (input.getY() - offsetY) / scale,
+      input.isPressed()
+    )
   }
   physics.update(dt)
 
@@ -193,6 +213,10 @@ function update(dt) {
 
   ctx.fillStyle = "white"
   ctx.fillRect(0, 0, canvas.width, canvas.height)
+
+  ctx.save()
+  ctx.translate(offsetX, offsetY)
+  ctx.scale(scale, scale)
 
   ctx.beginPath()
   ctx.moveTo(circle.positionX, circle.positionY)
@@ -223,9 +247,10 @@ function update(dt) {
   )
 
   if(assemblyDropped
-    && physics.bodies.every(body => body.positionY - body.radius > canvas.height)) {
+    && physics.bodies.every(body => body.positionY - body.radius > sceneHeight)) {
     finish()
   }
+  ctx.restore()
 }
 
 function drawArticulation(x, y) {

@@ -3,7 +3,9 @@ import { createSequencePhysics } from "./physics.js"
 
 const { renderer, input, run, finish, audio } = createEngine()
 const { ctx, canvas } = renderer
-const physics = createSequencePhysics(canvas)
+const sceneWidth = 1280
+const sceneHeight = 720
+const physics = createSequencePhysics({ width: sceneWidth, height: sceneHeight })
 const clipFlashDuration = 3
 const finishDelayDuration = 2
 const snapSound = await audio.load("assets/405665__anthousai__metal-bowl-hit-with-wooden-spoon-01.wav")
@@ -124,7 +126,7 @@ function drawShape(assetId, magnetsConnected) {
 function drawObject(object) {
   const body = object.body
   if(body.position.y < -physics.commonSvgSize
-    || body.position.y > canvas.height + physics.commonSvgSize) return
+    || body.position.y > sceneHeight + physics.commonSvgSize) return
 
   ctx.save()
   ctx.translate(body.position.x, body.position.y)
@@ -141,7 +143,14 @@ function drawObject(object) {
 }
 
 function update(dt) {
-  physics.update(dt, input.getX(), input.getY())
+  const scale = Math.min(canvas.width / sceneWidth, canvas.height / sceneHeight)
+  const offsetX = (canvas.width - sceneWidth * scale) / 2
+  const offsetY = (canvas.height - sceneHeight * scale) / 2
+  physics.update(
+    dt,
+    (input.getX() - offsetX) / scale,
+    (input.getY() - offsetY) / scale
+  )
   if(finishDelayElapsed !== null) {
     finishDelayElapsed += Math.max(dt, 0)
     if(finishDelayElapsed >= finishDelayDuration) {
@@ -157,12 +166,16 @@ function update(dt) {
 
   ctx.fillStyle = "white"
   ctx.fillRect(0, 0, canvas.width, canvas.height)
+  ctx.save()
+  ctx.translate(offsetX, offsetY)
+  ctx.scale(scale, scale)
   for(const object of physics.objects) {
     if(physics.magnetsConnected
       && object.kind !== "magnet"
       && object.kind !== "magnet2") continue
     drawObject(object)
   }
+  ctx.restore()
 
   if(clipFlashElapsed !== null) {
     const progress = Math.min(clipFlashElapsed / clipFlashDuration, 1)

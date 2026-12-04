@@ -1,7 +1,7 @@
 import { createEngine } from "countdown-engine"
 import { imgToPoints } from "./svgparse.ts"
 
-const { renderer, run, math, input, finish, audio } = createEngine()
+const { renderer, run, math, input, finish, audio, pixelRatio } = createEngine()
 const { ctx, canvas } = renderer
 
 const trailCount = 500
@@ -24,7 +24,7 @@ const hoverStopRate = 5
 const pressedTargetDotDelaySeconds = 1.5
 const finalPointDelaySeconds = 2
 const shrinkDurationSeconds = 1
-const wormBaseRadius = 80
+const wormBaseRadius = 35
 const introStartOffsetPx = 120
 const firstTargetDelaySeconds = 5
 
@@ -156,8 +156,12 @@ function updateSpeedMultiplier(dt) {
 }
 
 function update(dt) {
-
-  const scale = canvas.width/1280 ;
+  const scale = Math.min(canvas.height/720, canvas.width/1280) ;
+  const offsetX = (canvas.width - 1280 * scale) / 2
+  const offsetY = (canvas.height - 720 * scale) / 2
+  const pointerX = (input.getX() - offsetX) / scale
+  const pointerY = (input.getY() - offsetY) / scale
+  const clickRadius = Math.max(targetClickRadius, 22 * pixelRatio / scale)
   const speedMultiplier = updateSpeedMultiplier(Math.max(dt, 0))
   const pointerDown = input.isDown();
   const pointerPressed = pointerDown && !pointerWasDown;
@@ -201,8 +205,8 @@ function update(dt) {
 
     const closestPoint = closestPointOnLine(
       points,
-      input.getX() / scale - pathOffsetX,
-      input.getY() / scale
+      pointerX - pathOffsetX,
+      pointerY
     );
     const isHoveringPath = closestPoint.dist * scale <= hoverPathRadius;
     const cursorPathPosition = math.lerp(
@@ -218,9 +222,9 @@ function update(dt) {
       const target = getPointAtDistance(
         getTargetDotDistance(clickedTargetDot, totalPathDistance)
       );
-      const clickX = input.getX() / scale - pathOffsetX;
-      const clickY = input.getY() / scale;
-      if(math.dist(clickX, clickY, target.x, target.y) <= targetClickRadius) {
+      const clickX = pointerX - pathOffsetX;
+      const clickY = pointerY;
+      if(math.dist(clickX, clickY, target.x, target.y) <= clickRadius) {
         completedTargetDots[clickedTargetDot] = true;
         pressedTargetDots.push({
           index: clickedTargetDot,
@@ -310,6 +314,8 @@ function update(dt) {
 
   ctx.fillStyle = "white"
   ctx.fillRect(0, 0, canvas.width, canvas.height)
+  ctx.save()
+  ctx.translate(offsetX, offsetY)
   const wormShrinkScale = wormShrinking
     ? 1 - wormShrinkElapsed / shrinkDurationSeconds
     : 1
@@ -324,7 +330,7 @@ function update(dt) {
       ctx.lineTo((pt.x + pathOffsetX) * scale, pt.y * scale)
     }
     ctx.strokeStyle = "white"
-    ctx.lineWidth = 5
+    ctx.lineWidth = 5*scale
     ctx.stroke()
 
     const targetDotsToDraw = pressedTargetDots.map(dot => dot.index);
@@ -337,7 +343,7 @@ function update(dt) {
       ctx.arc(
         (targetDot.x + pathOffsetX) * scale,
         targetDot.y * scale,
-        targetDotRadius * scale,
+        Math.max(targetDotRadius * scale, 10 * pixelRatio),
         0,
         Math.PI * 2
       )
@@ -356,7 +362,7 @@ function update(dt) {
       ctx.arc(
         (trailPoint.x + pathOffsetX) * scale,
         trailPoint.y * scale,
-        wormRadius,
+        wormRadius * scale,
         0,
         Math.PI * 2
       )
@@ -367,16 +373,16 @@ function update(dt) {
   const point = getPointAtDistance( posAlongLine)
   if(point)
   {
-    ctx.beginPath()
-    ctx.arc(
-      (point.x + pathOffsetX) * scale,
-      point.y * scale,
-      wormRadius,
-      0,
-      Math.PI * 2
-    )
-    ctx.fillStyle = "red"
-    ctx.fill()
+    // ctx.beginPath()
+    // ctx.arc(
+    //   (point.x + pathOffsetX) * scale,
+    //   point.y * scale,
+    //   wormRadius*scale,
+    //   0,
+    //   Math.PI * 2
+    // )
+    // ctx.fillStyle = "red"
+    // ctx.fill()
 
     ctx.save()
     ctx.translate((point.x + pathOffsetX) * scale, point.y * scale)
@@ -396,6 +402,7 @@ function update(dt) {
     ctx.restore()
   }
 
+  ctx.restore()
   if(wormShrinking && wormShrinkElapsed >= shrinkDurationSeconds) finish()
 }
 

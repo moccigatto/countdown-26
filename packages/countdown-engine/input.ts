@@ -6,27 +6,53 @@ export function createInput(pixelRatio: number) {
     let inputY = 0
     let wasPressed = false
     let isPressed = false
+    let pressedThisFrame = false
+    let releasedThisFrame = false
+    let canceledThisFrame = false
     let inputStarted = false
 
-    window.addEventListener("mousedown", () => {
+    function updatePointerPosition(event: PointerEvent) {
+        inputX = event.clientX
+        inputY = event.clientY
+        inputStarted = true
+    }
+
+    window.addEventListener("pointerdown", event => {
+        if (!event.isPrimary)
+            return
+
+        updatePointerPosition(event)
+        if (!isPressed)
+            pressedThisFrame = true
         isPressed = true
+        if (event.target instanceof Element)
+            event.target.setPointerCapture(event.pointerId)
     })
-    window.addEventListener("mouseup", () => {
+    window.addEventListener("pointerup", event => {
+        if (!event.isPrimary)
+            return
+
+        updatePointerPosition(event)
+        if (isPressed)
+            releasedThisFrame = true
         isPressed = false
     })
-    window.addEventListener("mouseenter", e => {
-        inputX = e.clientX
-        inputY = e.clientY
-        inputStarted = true
+    window.addEventListener("pointercancel", event => {
+        if (event.isPrimary) {
+            isPressed = false
+            canceledThisFrame = true
+        }
     })
-    window.addEventListener("mousemove", e => {
-        inputX = e.clientX
-        inputY = e.clientY
-        inputStarted = true
+    window.addEventListener("pointermove", event => {
+        if (event.isPrimary)
+            updatePointerPosition(event)
     })
 
     function update() {
         wasPressed = isPressed
+        pressedThisFrame = false
+        releasedThisFrame = false
+        canceledThisFrame = false
     }
 
     return {
@@ -38,9 +64,9 @@ export function createInput(pixelRatio: number) {
         /** True while the button is held down */
         isPressed: () => isPressed,
         /** True only in the frame the button was pressed */
-        isDown: () => isPressed && !wasPressed,
+        isDown: () => pressedThisFrame || isPressed && !wasPressed,
         /** True only in the frame the button was released */
-        isUp: () => !isPressed && wasPressed,
+        isUp: () => releasedThisFrame || !isPressed && wasPressed && !canceledThisFrame,
         /** True once the pointer has moved at least once */
         hasStarted: () => inputStarted
     }

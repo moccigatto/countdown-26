@@ -1,9 +1,12 @@
 import { createEngine } from "countdown-engine"
 import { solveLeg } from "./ik.ts"
 
-const { renderer, input, run, math, finish, audio } = createEngine()
+const { renderer, input, run, math, finish, audio, pixelRatio } = createEngine()
 const { ctx, canvas } = renderer
 
+const sceneWidth = 1280
+const sceneHeight = 720
+const contentZoom = 1.3
 const notchCount = 10
 const circleRadius = 120
 const maximumWeight = 5
@@ -38,8 +41,8 @@ let gaspCooldown = 0
 
 const svgObject = new Image()
 svgObject.src = new URL("./assets/Frame 3.svg", import.meta.url).href
-const svgObjectX = canvas.width * 0.75
-const svgObjectY = canvas.height / 2
+const svgObjectX = sceneWidth * 0.75
+const svgObjectY = sceneHeight / 2
 const svgObjectScale = 1
 const gaspSounds = await Promise.all([
   audio.load("assets/gasp1.wav"),
@@ -82,11 +85,18 @@ function cubicBezierPoint(start, control1, control2, end, t) {
 }
 
 function update(deltaTime) {
-  const travelRange = canvas.height / 5
-  const top = (canvas.height - travelRange) / 2
+  const scale = Math.min(canvas.width / sceneWidth, canvas.height / sceneHeight)
+  const offsetX = (canvas.width - sceneWidth * scale) / 2
+  const offsetY = (canvas.height - sceneHeight * scale) / 2
+  const pointerX = (input.getX() - offsetX) / scale
+  const pointerY = (input.getY() - offsetY) / scale
+  const scenePointerX = (pointerX - sceneWidth / 2) / contentZoom + sceneWidth / 2
+  const scenePointerY = (pointerY - sceneHeight / 2) / contentZoom + sceneHeight / 2
+  const travelRange = sceneHeight / 5
+  const top = (sceneHeight - travelRange) / 2
   const notchSpacing = travelRange / notchCount
-  const centerY = canvas.height / 2
-  const mouseY = input.hasStarted() ? input.getY() : centerY
+  const centerY = sceneHeight / 2
+  const mouseY = input.hasStarted() ? scenePointerY : centerY
 
   if(currentY === undefined) {
     mouseAnchorY = mouseY
@@ -96,17 +106,17 @@ function update(deltaTime) {
   if(input.isDown() && !finalAnimationStarted) {
     mouseAnchorY = mouseY
     circleAnchorY = currentY
-    pressStartX = input.getX()
+    pressStartX = scenePointerX
     pressStartY = mouseY
     isDragging = false
   }
 
   if((input.isPressed() || input.isUp()) && !finalAnimationStarted) {
     const dragDistance = Math.hypot(
-      input.getX() - pressStartX,
+      scenePointerX - pressStartX,
       mouseY - pressStartY
     )
-    if(dragDistance >= 8 * window.devicePixelRatio) isDragging = true
+    if(dragDistance >= 8 * pixelRatio / (scale * contentZoom)) isDragging = true
   }
   if(input.isUp() && !isDragging && addedCircleCount < maximumWeight) {
     addedCircleCount++
@@ -145,9 +155,11 @@ function update(deltaTime) {
   ctx.fillRect(0, 0, canvas.width, canvas.height)
 
   ctx.save()
-  ctx.translate(canvas.width / 2, canvas.height / 2)
-  ctx.scale(1.3, 1.3)
-  ctx.translate(-canvas.width / 2, -canvas.height / 2)
+  ctx.translate(offsetX, offsetY)
+  ctx.scale(scale, scale)
+  ctx.translate(sceneWidth / 2, sceneHeight / 2)
+  ctx.scale(contentZoom, contentZoom)
+  ctx.translate(-sceneWidth / 2, -sceneHeight / 2)
 
   ctx.strokeStyle = "black"
   ctx.lineWidth = 50
@@ -204,7 +216,7 @@ function update(deltaTime) {
       0,
       finalAnimationElapsed - throwReleaseProgress * finalAnimationDuration
     )
-    const landingX = throwReleasePosition.x + canvas.width * 0.2
+    const landingX = throwReleasePosition.x + sceneWidth * 0.2
     const flightProgress = math.clamp(elapsedSinceRelease / throwFlightDuration, 0, 1)
 
     if(elapsedSinceRelease < throwFlightDuration) {
@@ -223,7 +235,7 @@ function update(deltaTime) {
         1
       )
       weight = {
-        x: landingX + canvas.width * 0.45 * rollProgress,
+        x: landingX + sceneWidth * 0.45 * rollProgress,
         y: -circleRadius
       }
     }
@@ -261,7 +273,7 @@ function update(deltaTime) {
   }
 
   ctx.save();
-  ctx.translate(canvas.width / 2+80, canvas.height / 2+300)
+  ctx.translate(sceneWidth / 2 + 80, sceneHeight / 2 + 300)
 
   ctx.beginPath()
   ctx.moveTo(0, 0)
