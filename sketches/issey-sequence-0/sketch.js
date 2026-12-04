@@ -24,7 +24,7 @@ function drawTopUShape(height, outline = false) {
   ctx.closePath()
   ctx.fill()
   if(outline) {
-    ctx.strokeStyle = "#2684ff"
+    
     ctx.lineWidth = 4
     ctx.lineJoin = "round"
     ctx.stroke()
@@ -45,7 +45,6 @@ function drawShape(assetId, magnetsConnected) {
       ctx.fillRect(0, 169, 49, 26)
       ctx.fillRect(126, 169, 49, 26)
       if(assetId === "magnet2" && !magnetsConnected) {
-        ctx.strokeStyle = "#2684ff"
         ctx.lineWidth = 4
         ctx.strokeRect(0, 169, 49, 26)
         ctx.strokeRect(126, 169, 49, 26)

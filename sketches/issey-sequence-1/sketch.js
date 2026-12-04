@@ -19,7 +19,7 @@ const shortSwingOffsetY = Math.sqrt(shortSwingLength ** 2 - shortSwingOffsetX **
 const segmentLength = swingLength / 2
 const shortSegmentLength = shortSwingLength / 2
 const angleTolerance = 3 * Math.PI / 180
-const contractionDuration = 5
+const contractionDuration = 2.5
 const redCircleTargetAngle = -Math.PI * 3 / 4
 const randomJointTurn = () => (Math.random() - 0.5) * Math.PI
 const randomActivationDelay = () => 1 + Math.random() * 4

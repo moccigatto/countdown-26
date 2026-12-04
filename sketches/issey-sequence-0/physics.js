@@ -198,38 +198,53 @@ export function createSequencePhysics(canvas) {
       .filter(object => object !== magnet)
       .map(object => object.body)
     const margin = Math.min(commonSvgSize * 0.75, canvas.width / 2, canvas.height / 2)
-    const gridStep = commonSvgSize * 0.4
+    const gridStep = Math.max(12, commonSvgSize * 0.2)
     const candidates = []
     const offsetX = Math.random() * gridStep
     const offsetY = Math.random() * gridStep
     let bestPosition
     let bestAngle
     let fewestCollisions = Infinity
+    let bestClearance = -Infinity
 
     for(let y = margin + offsetY; y <= canvas.height - margin; y += gridStep) {
       for(let x = margin + offsetX; x <= canvas.width - margin; x += gridStep) {
         candidates.push({ x, y })
       }
     }
-    for(let index = candidates.length - 1; index > 0; index--) {
-      const swapIndex = Math.floor(Math.random() * (index + 1))
-      const candidate = candidates[index]
-      candidates[index] = candidates[swapIndex]
-      candidates[swapIndex] = candidate
-    }
 
     for(const position of candidates) {
-      const angle = Math.random() * Math.PI * 2
+      const angleOffset = Math.random() * Math.PI / 4
       Matter.Body.setPosition(body, position)
-      Matter.Body.setAngle(body, angle)
+      for(let orientation = 0; orientation < 8; orientation++) {
+        const angle = angleOffset + orientation * Math.PI / 4
+        Matter.Body.setAngle(body, angle)
 
-      const collisionCount = Matter.Query.collides(body, otherBodies).length
-      if(collisionCount === 0) return
+        const collisionCount = Matter.Query.collides(body, otherBodies).length
+        if(collisionCount === 0) return
 
-      if(collisionCount < fewestCollisions) {
-        fewestCollisions = collisionCount
-        bestPosition = position
-        bestAngle = angle
+        let clearance = Infinity
+        for(const otherBody of otherBodies) {
+          const dx = Math.max(
+            0,
+            body.bounds.min.x - otherBody.bounds.max.x,
+            otherBody.bounds.min.x - body.bounds.max.x
+          )
+          const dy = Math.max(
+            0,
+            body.bounds.min.y - otherBody.bounds.max.y,
+            otherBody.bounds.min.y - body.bounds.max.y
+          )
+          clearance = Math.min(clearance, Math.hypot(dx, dy))
+        }
+
+        if(collisionCount < fewestCollisions
+          || (collisionCount === fewestCollisions && clearance > bestClearance)) {
+          fewestCollisions = collisionCount
+          bestClearance = clearance
+          bestPosition = position
+          bestAngle = angle
+        }
       }
     }
 

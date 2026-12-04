@@ -136,6 +136,11 @@ function update(deltaTime) {
   ctx.fillStyle = "white"
   ctx.fillRect(0, 0, canvas.width, canvas.height)
 
+  ctx.save()
+  ctx.translate(canvas.width / 2, canvas.height / 2)
+  ctx.scale(1.3, 1.3)
+  ctx.translate(-canvas.width / 2, -canvas.height / 2)
+
   ctx.strokeStyle = "black"
   ctx.lineWidth = 50
 
@@ -289,6 +294,7 @@ function update(deltaTime) {
       height/2
     )
   }
+  ctx.restore()
 }
 
 run(update)

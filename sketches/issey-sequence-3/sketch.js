@@ -15,6 +15,9 @@ const hoverPathRadius = 32
 const cursorStopProximityPx = 160
 const autoSpeedPxPerSecond = 90
 const targetRushSpeedPxPerSecond = 1200
+const speedNoiseIntervalSeconds = 0.16
+const minimumSpeedMultiplier = 0.4
+const speedMultiplierRange = 1.2
 const minTargetRushDurationSeconds = 0.2
 const maxTargetRushDurationSeconds = 0.8
 const hoverStopRate = 5
@@ -50,6 +53,9 @@ let completionDelayRemaining = null;
 let wormShrinking = false;
 let wormShrinkElapsed = 0;
 let rushEyeScale = 1;
+let speedNoiseElapsed = 10
+let previousSpeedMultiplier = 3
+let nextSpeedMultiplier = 3
 
 imgToPoints(svgImage, 12).then(pts=>{
 
@@ -134,9 +140,24 @@ function getNextAvailableTargetDot() {
   return -1;
 }
 
+function updateSpeedMultiplier(dt) {
+  speedNoiseElapsed += dt
+  while(speedNoiseElapsed >= speedNoiseIntervalSeconds) {
+    speedNoiseElapsed -= speedNoiseIntervalSeconds
+    previousSpeedMultiplier = nextSpeedMultiplier
+    nextSpeedMultiplier = minimumSpeedMultiplier
+      + Math.random() * speedMultiplierRange
+  }
+
+  const progress = speedNoiseElapsed / speedNoiseIntervalSeconds
+  const easedProgress = progress * progress * (3 - 2 * progress)
+  return math.lerp(previousSpeedMultiplier, nextSpeedMultiplier, easedProgress)
+}
+
 function update(dt) {
 
   const scale = canvas.width/1280 ;
+  const speedMultiplier = updateSpeedMultiplier(Math.max(dt, 0))
   const pointerDown = input.isDown();
   const pointerPressed = pointerDown && !pointerWasDown;
   pointerWasDown = pointerDown;
@@ -220,7 +241,7 @@ function update(dt) {
       const previousPosition = posAlongLine;
       movingTargetElapsed = Math.min(
         movingTargetDuration,
-        movingTargetElapsed + Math.max(dt, 0)
+        movingTargetElapsed + Math.max(dt, 0) * speedMultiplier
       );
       const progress = movingTargetDuration > 0
         ? movingTargetElapsed / movingTargetDuration
@@ -246,7 +267,10 @@ function update(dt) {
 
       if(movingTargetElapsed >= movingTargetDuration) {
         posAlongLine = movingTargetDistance;
-        velocityAlongLine = rushDirection * autoSpeedPxPerSecond / scale;
+        velocityAlongLine = rushDirection
+          * autoSpeedPxPerSecond
+          * speedMultiplier
+          / scale;
         movingToTargetDot = false;
         if(movingTargetDotIndex === 0) {
           completionDelayRemaining = finalPointDelaySeconds;
@@ -258,7 +282,7 @@ function update(dt) {
       const shouldStop = isHoveringPath && isCursorNearWorm;
       const targetVelocity = shouldStop
         ? 0
-        : wormDirection * autoSpeedPxPerSecond / scale;
+        : wormDirection * autoSpeedPxPerSecond * speedMultiplier / scale;
       const approach = 1 - Math.exp(-hoverStopRate * dt);
       velocityAlongLine += (targetVelocity - velocityAlongLine) * approach;
       posAlongLine += velocityAlongLine * dt;
