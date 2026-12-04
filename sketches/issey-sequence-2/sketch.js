@@ -1,7 +1,7 @@
 import { createEngine } from "countdown-engine"
 import { solveLeg } from "./ik.ts"
 
-const { renderer, input, run, math, finish } = createEngine()
+const { renderer, input, run, math, finish, audio } = createEngine()
 const { ctx, canvas } = renderer
 
 const notchCount = 10
@@ -33,12 +33,19 @@ let handPosition
 let handReleasePosition
 let handsReleased = false
 let handsReleasedAtProgress = 0
+let previousProgress = progress
+let gaspCooldown = 0
 
 const svgObject = new Image()
 svgObject.src = new URL("./assets/Frame 3.svg", import.meta.url).href
 const svgObjectX = canvas.width * 0.75
 const svgObjectY = canvas.height / 2
 const svgObjectScale = 1
+const gaspSounds = await Promise.all([
+  audio.load("assets/gasp1.wav"),
+  audio.load("assets/gasp2.wav")
+])
+const dumbellSound = await audio.load("assets/829195__j1987__dumbell.wav")
 
 function drawCircle(x, y, radius) {
   ctx.beginPath()
@@ -103,6 +110,7 @@ function update(deltaTime) {
   }
   if(input.isUp() && !isDragging && addedCircleCount < maximumWeight) {
     addedCircleCount++
+    dumbellSound.play({ rate: 0.95 + Math.random() * 0.1 })
     if(addedCircleCount === maximumWeight) {
       finalAnimationStarted = true
       progress = 0
@@ -151,6 +159,14 @@ function update(deltaTime) {
     : 0
   const easedAnimationProgress = easeFastSlowFast(animationProgress)
   if(finalAnimationStarted) progress = easedAnimationProgress
+  gaspCooldown = Math.max(0, gaspCooldown - Math.max(deltaTime, 0))
+  if(progress !== previousProgress && gaspCooldown === 0) {
+    gaspSounds[Math.floor(Math.random() * gaspSounds.length)].play({
+      rate: 0.95 + Math.random() * 0.1
+    })
+    gaspCooldown = 2
+  }
+  previousProgress = progress
   const currentLegLength = math.lerp(legLengthMin, legLengthMax, progress)
   const waist = {
     x: math.lerp(30, -35, easedAnimationProgress),

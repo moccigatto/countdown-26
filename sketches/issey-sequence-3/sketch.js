@@ -1,7 +1,7 @@
 import { createEngine } from "countdown-engine"
 import { imgToPoints } from "./svgparse.ts"
 
-const { renderer, run, math, input, finish } = createEngine()
+const { renderer, run, math, input, finish, audio } = createEngine()
 const { ctx, canvas } = renderer
 
 const trailCount = 500
@@ -30,6 +30,7 @@ const firstTargetDelaySeconds = 5
 
 const svgImage = new Image()
 svgImage.src = "./assets/CURVE.svg"
+const eatSound = await audio.load("assets/eat.wav")
 
 let points = [];
 let distances = []
@@ -176,6 +177,11 @@ function update(dt) {
     );
   }
 
+  for(const dot of pressedTargetDots) {
+    if(dot.remaining <= dt) {
+      eatSound.play({ rate: 0.75 + Math.random() * 0.4 })
+    }
+  }
   pressedTargetDots = pressedTargetDots
     .map(dot => ({ ...dot, remaining: dot.remaining - dt }))
     .filter(dot => dot.remaining > 0);

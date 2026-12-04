@@ -2,7 +2,7 @@ import { createEngine } from "countdown-engine"
 import { DragManager } from "countdown-utils"
 import { bendAngle, XpbdPhysics } from "./xpbdPhysics"
 
-const { renderer, input, run, finish } = createEngine()
+const { renderer, input, run, finish, audio } = createEngine()
 const { ctx, canvas } = renderer
 
 const physics = new XpbdPhysics({
@@ -23,6 +23,8 @@ const contractionDuration = 2.5
 const redCircleTargetAngle = -Math.PI * 3 / 4
 const randomJointTurn = () => (Math.random() - 0.5) * Math.PI
 const randomActivationDelay = () => 1 + Math.random() * 4
+const articulationSound = await audio.load("assets/sound 1.wav")
+const releaseSound = await audio.load("assets/sound 2.wav")
 
 const circle = physics.createBody({
   positionX: canvas.width / 2,
@@ -135,6 +137,9 @@ function activateNextConstraint() {
   const activation = constraintActivationOrder[activationIndex]
   activation.constraint.minAngle = activation.angle
   activation.constraint.maxAngle = activation.angle
+  if(articulationConstraints.includes(activation.constraint)) {
+    articulationSound.play({ rate: 0.95 + Math.random() * 0.1 })
+  }
   activationIndex += 1
   if(activationIndex < constraintActivationOrder.length) {
     timeUntilActivation = randomActivationDelay()
@@ -182,6 +187,7 @@ function update(dt) {
     if(contractionTime >= contractionDuration) {
       assemblyDropped = true
       circle.isFixed = false
+      releaseSound.play({ rate: 0.95 + Math.random() * 0.1 })
     }
   }
 
