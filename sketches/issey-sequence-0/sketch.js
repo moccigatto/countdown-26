@@ -1,12 +1,15 @@
 import { createEngine } from "countdown-engine"
 import { createSequencePhysics } from "./physics.js"
 
-const { renderer, input, run } = createEngine()
+const { renderer, input, run, finish, audio } = createEngine()
 const { ctx, canvas } = renderer
 const physics = createSequencePhysics(canvas)
 const clipFlashDuration = 3
+const finishDelayDuration = 2
+const snapSound = await audio.load("assets/405665__anthousai__metal-bowl-hit-with-wooden-spoon-01.wav")
 let clipFlashElapsed = null
 let clipFlashTriggered = false
+let finishDelayElapsed = null
 
 function drawTopUShape(height, outline = false) {
   ctx.beginPath()
@@ -139,9 +142,17 @@ function drawObject(object) {
 
 function update(dt) {
   physics.update(dt, input.getX(), input.getY())
+  if(finishDelayElapsed !== null) {
+    finishDelayElapsed += Math.max(dt, 0)
+    if(finishDelayElapsed >= finishDelayDuration) {
+      finishDelayElapsed = null
+      finish()
+    }
+  }
   if(physics.magnetsConnected && !clipFlashTriggered) {
     clipFlashTriggered = true
     clipFlashElapsed = 0
+    snapSound.play({ rate: 0.95 + Math.random() * 0.1 })
   }
 
   ctx.fillStyle = "white"
@@ -159,7 +170,10 @@ function update(dt) {
     ctx.fillStyle = `rgba(255, 255, 255, ${opacity})`
     ctx.fillRect(0, 0, canvas.width, canvas.height)
     clipFlashElapsed += dt
-    if(progress >= 1) clipFlashElapsed = null
+    if(progress >= 1) {
+      clipFlashElapsed = null
+      finishDelayElapsed = 0
+    }
   }
 }
 

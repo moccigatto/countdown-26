@@ -110,7 +110,7 @@ function update(deltaTime) {
   }
   if(input.isUp() && !isDragging && addedCircleCount < maximumWeight) {
     addedCircleCount++
-    dumbellSound.play({ rate: 0.95 + Math.random() * 0.1 })
+    dumbellSound.play({ rate: 0.75 + Math.random() * 0.4 })
     if(addedCircleCount === maximumWeight) {
       finalAnimationStarted = true
       progress = 0
@@ -164,7 +164,7 @@ function update(deltaTime) {
     gaspSounds[Math.floor(Math.random() * gaspSounds.length)].play({
       rate: 0.95 + Math.random() * 0.1
     })
-    gaspCooldown = 2
+    gaspCooldown = 3
   }
   previousProgress = progress
   const currentLegLength = math.lerp(legLengthMin, legLengthMax, progress)
