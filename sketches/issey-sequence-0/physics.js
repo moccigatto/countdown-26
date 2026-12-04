@@ -2,12 +2,13 @@ import Matter from "matter-js"
 
 export function createSequencePhysics(canvas) {
   const commonSvgSize = Math.min(300, canvas.width / 8, canvas.height / 5)
-  const initialObjectCount = 20
+  const initialObjectCount = 30
   const gravityPxPerSecondSquared = 1000
   const magnetRange = commonSvgSize * 2
   const maximumMagnetForce = 0.2
-  const magnetCaptureDistance = commonSvgSize * 0.7
-  const magnetConnectDistance = commonSvgSize * 0.12
+  const maximumGrabSpeed = commonSvgSize * 30
+  const magnetCaptureDistance = 40
+  const magnetAlignmentTolerance = 1
   const settledDuration = 0.2
   const magnetAppearanceTimeout = 1.5
   const objectCategory = 0x0001
@@ -66,7 +67,7 @@ export function createSequencePhysics(canvas) {
     magnet: {
       width: 175,
       height: 195,
-      poles: [{ x: 24.5, y: 195 }, { x: 150.5, y: 195 }],
+      poles: [{ x: 24.5, y: 182 }, { x: 150.5, y: 182 }],
       colliders: [
         { x: 24.5, y: 122, width: 49, height: 146 },
         { x: 150.5, y: 122, width: 49, height: 146 },
@@ -77,7 +78,7 @@ export function createSequencePhysics(canvas) {
       width: 175,
       height: 195,
       flipY: true,
-      poles: [{ x: 24.5, y: 195 }, { x: 150.5, y: 195 }],
+      poles: [{ x: 24.5, y: 182 }, { x: 150.5, y: 182 }],
       colliders: [
         { x: 24.5, y: 122, width: 49, height: 146 },
         { x: 150.5, y: 122, width: 49, height: 146 },
@@ -97,10 +98,6 @@ export function createSequencePhysics(canvas) {
   let magnet2 = null
   let magnet1 = null
   let walls = []
-  let dockingConstraints = []
-  let dockConstraints = []
-  let dockingTargetAngle = null
-  let magnetDocking = false
   let magnetsConnected = false
   let settledTime = 0
   let timeSinceStart = 0
@@ -237,11 +234,12 @@ export function createSequencePhysics(canvas) {
 
   function createBody(assetId, position, kind) {
     const geometry = geometries.get(assetId)
+    const isDraggableMagnet = kind === "magnet"
     const bodyOptions = {
       density: 0.001,
-      friction: 0.2,
-      frictionStatic: 0.3,
-      frictionAir: 0.008,
+      friction: isDraggableMagnet ? 0 : 0.2,
+      frictionStatic: isDraggableMagnet ? 0 : 0.3,
+      frictionAir: isDraggableMagnet ? 0 : 0.008,
       restitution: 0.55,
       collisionFilter: {
         category: objectCategory,
@@ -329,19 +327,16 @@ export function createSequencePhysics(canvas) {
     const averageDx = contacts.reduce((sum, contact) => sum + contact.dx, 0) / contacts.length
     const averageDy = contacts.reduce((sum, contact) => sum + contact.dy, 0) / contacts.length
     const averageDistance = Math.hypot(averageDx, averageDy)
-    if(!magnetDocking && averageDistance > magnetRange) return
 
     Matter.Sleeping.set(magnet1.body, false)
     Matter.Sleeping.set(magnet2.body, false)
-    const targetAngle = magnetDocking
-      ? dockingTargetAngle
-      : getDockTargetAngle(contacts)
+    const targetAngle = getDockTargetAngle(contacts)
     alignMagnet(magnet1.body, targetAngle, frameDt)
     alignMagnet(magnet2.body, targetAngle, frameDt)
 
-    if(averageDistance === 0 || averageDistance >= magnetRange) return
+    if(averageDistance === 0) return
 
-    const magnitude = maximumMagnetForce * (1 - averageDistance / magnetRange)
+    const magnitude = maximumMagnetForce * magnetRange / (magnetRange + averageDistance)
     const force = {
       x: averageDx / averageDistance * magnitude,
       y: averageDy / averageDistance * magnitude
@@ -358,107 +353,62 @@ export function createSequencePhysics(canvas) {
     Matter.Body.applyForce(magnet2.body, faceB, { x: -force.x, y: -force.y })
   }
 
-  function updateMagnetGrab(pointerX, pointerY) {
-    if(!magnet1 || magnetDocking) return
+  function updateMagnetGrab(pointerX, pointerY, frameDt) {
+    if(!magnet1 || magnetsConnected) return
 
-    Matter.Body.setPosition(magnet1.body, { x: pointerX, y: pointerY })
+    const body = magnet1.body
+    const dx = pointerX - body.position.x
+    const dy = pointerY - body.position.y
+    const distance = Math.hypot(dx, dy)
+    if(distance === 0) {
+      Matter.Body.setVelocity(body, { x: 0, y: 0 })
+      return
+    }
+
+    const maxDistance = maximumGrabSpeed * frameDt
+    const amount = distance > maxDistance ? maxDistance / distance : 1
+    Matter.Body.setVelocity(body, {
+      x: dx * amount,
+      y: dy * amount
+    })
   }
 
   function connectMagnets() {
     const bodyA = magnet1.body
     const bodyB = magnet2.body
-    const totalMass = bodyA.mass + bodyB.mass
-    const sharedVelocity = {
-      x: (bodyA.velocity.x * bodyA.mass + bodyB.velocity.x * bodyB.mass) / totalMass,
-      y: (bodyA.velocity.y * bodyA.mass + bodyB.velocity.y * bodyB.mass) / totalMass
-    }
-    const angleCorrection = getAngleDifference(bodyA.angle, bodyB.angle)
-    Matter.Body.setAngle(bodyB, bodyB.angle + angleCorrection)
-    const contacts = getFootContacts()
-    const offset = {
-      x: contacts.reduce((sum, contact) => sum + contact.dx, 0) / contacts.length,
-      y: contacts.reduce((sum, contact) => sum + contact.dy, 0) / contacts.length
-    }
+    Matter.Body.setAngle(bodyB, bodyA.angle)
+    const poleA = magnet1.geometry.poles[0]
+    const poleB = magnet2.geometry.poles[0]
+    const cosine = Math.cos(bodyA.angle)
+    const sine = Math.sin(bodyA.angle)
+    const localDx = poleA.x - poleB.x
+    const localDy = poleA.y - poleB.y
     Matter.Body.setPosition(bodyB, {
-      x: bodyB.position.x - offset.x,
-      y: bodyB.position.y - offset.y
+      x: bodyA.position.x + localDx * cosine - localDy * sine,
+      y: bodyA.position.y + localDx * sine + localDy * cosine
     })
-    Matter.Body.setVelocity(bodyA, sharedVelocity)
-    Matter.Body.setVelocity(bodyB, sharedVelocity)
+    if(getFootContacts().some(
+      contact => contact.distance > magnetAlignmentTolerance
+    )) return
+
+    Matter.Body.setVelocity(bodyA, { x: 0, y: 0 })
+    Matter.Body.setVelocity(bodyB, { x: 0, y: 0 })
     Matter.Body.setAngularVelocity(bodyA, 0)
     Matter.Body.setAngularVelocity(bodyB, 0)
-    Matter.Composite.remove(engine.world, dockingConstraints)
-    dockingConstraints = []
-    dockConstraints = getFootContacts().map(contact =>
-      Matter.Constraint.create({
-        bodyA,
-        pointA: contact.pointA,
-        bodyB,
-        pointB: contact.pointB,
-        length: 0,
-        stiffness: 0.8,
-        damping: 0.6
-      })
-    )
-    Matter.Composite.add(engine.world, dockConstraints)
+    Matter.Body.setStatic(bodyA, true)
+    Matter.Body.setStatic(bodyB, true)
     magnetsConnected = true
-    magnetDocking = false
-    dockingTargetAngle = null
     removeWalls()
     for(const object of objects) {
       Matter.Sleeping.set(object.body, false)
     }
-    Matter.Sleeping.set(bodyA, false)
-    Matter.Sleeping.set(bodyB, false)
   }
 
-  function updateMagnetDocking() {
+  function tryConnectMagnets() {
     if(!magnet1 || magnetsConnected) return
 
     const contacts = getFootContacts()
-    const targetAngle = magnetDocking
-      ? dockingTargetAngle
-      : getDockTargetAngle(contacts)
-    if(!magnetDocking) {
-      const feetAreClose = contacts.every(
-        contact => contact.distance <= magnetCaptureDistance
-      )
-      const feetAreEven = Math.abs(contacts[0].distance - contacts[1].distance)
-        <= commonSvgSize * 0.15
-      if(!feetAreClose || !feetAreEven) return
-
-      magnetDocking = true
-      dockingTargetAngle = targetAngle
-      dockingConstraints = contacts.map(contact =>
-        Matter.Constraint.create({
-          bodyA: magnet1.body,
-          pointA: contact.pointA,
-          bodyB: magnet2.body,
-          pointB: contact.pointB,
-          length: 0,
-          stiffness: 0.04,
-          damping: 0.5
-        })
-      )
-      Matter.Composite.add(engine.world, dockingConstraints)
-      return
-    }
-
-    const feetAreStillClose = contacts.every(
-      contact => contact.distance <= commonSvgSize * 0.9
-    )
-    if(!feetAreStillClose) {
-      Matter.Composite.remove(engine.world, dockingConstraints)
-      dockingConstraints = []
-      magnetDocking = false
-      dockingTargetAngle = null
-      return
-    }
-
-    const feetAreAligned = contacts.every(
-      contact => contact.distance <= magnetConnectDistance
-    )
-    if(feetAreAligned) {
+    if(contacts.some(contact => contact.distance <= magnetCaptureDistance)) {
       connectMagnets()
     }
   }
@@ -476,10 +426,10 @@ export function createSequencePhysics(canvas) {
     const frameDt = Math.min(Math.max(dt, 0), 1 / 60)
     timeSinceStart += frameDt
 
-    updateMagnetGrab(pointerX, pointerY)
+    updateMagnetGrab(pointerX, pointerY, frameDt)
     applyMagneticAttraction(frameDt)
     Matter.Engine.update(engine, frameDt * 1000)
-    updateMagnetDocking()
+    tryConnectMagnets()
 
     if(!magnet1) {
       const settled = objects.every(object =>

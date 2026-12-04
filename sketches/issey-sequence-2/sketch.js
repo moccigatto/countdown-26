@@ -11,7 +11,8 @@ const finalAnimationDuration = 1.8
 const finishDelayDuration = 2
 const throwReleaseProgress = 0.55
 const throwFlightDuration = 0.4
-const armAlignmentProgress = 0.82
+const handReleaseDistance = 150
+const armFollowSpeedPxPerSecond = 900
 const armUpperLength = 180
 const armLowerLength = 200
 let addedCircleCount = 0
@@ -28,6 +29,10 @@ let finalAnimationStarted = false
 let finalAnimationElapsed = 0
 let finishDelayElapsed = 0
 let throwReleasePosition
+let handPosition
+let handReleasePosition
+let handsReleased = false
+let handsReleasedAtProgress = 0
 
 const svgObject = new Image()
 svgObject.src = new URL("./assets/Frame 3.svg", import.meta.url).href
@@ -170,20 +175,7 @@ function update(deltaTime) {
     && animationProgress >= throwReleaseProgress
     && throwReleasePosition === undefined) {
     throwReleasePosition = { x: armTarget.x, y: armTarget.y }
-  }
-  const releaseArmsTarget = throwReleasePosition ?? armTarget
-  const armAlignment = throwReleasePosition
-    ? smootherStep(math.clamp(
-      (animationProgress - armAlignmentProgress) / (1 - armAlignmentProgress),
-      0,
-      1
-    ))
-    : 0
-  const alignedArmElbow = cubicBezierPoint(waist, curveControl1, curveControl2, head, 0.58)
-  const alignedArmsTarget = cubicBezierPoint(waist, curveControl1, curveControl2, head, 0.16)
-  const armsTarget = {
-    x: math.lerp(releaseArmsTarget.x, alignedArmsTarget.x, armAlignment),
-    y: math.lerp(releaseArmsTarget.y, alignedArmsTarget.y, armAlignment)
+    handPosition = { ...throwReleasePosition }
   }
   let weight = armTarget
   if(throwReleasePosition) {
@@ -214,6 +206,37 @@ function update(deltaTime) {
         y: -circleRadius
       }
     }
+  }
+  if(throwReleasePosition && !handsReleased) {
+    const dx = weight.x - handPosition.x
+    const dy = weight.y - handPosition.y
+    const distance = Math.hypot(dx, dy)
+    const followDistance = armFollowSpeedPxPerSecond * Math.max(deltaTime, 0)
+    const followAmount = distance > 0 ? Math.min(1, followDistance / distance) : 0
+    handPosition.x += dx * followAmount
+    handPosition.y += dy * followAmount
+
+    if(Math.hypot(weight.x - handPosition.x, weight.y - handPosition.y) >= handReleaseDistance) {
+      handsReleased = true
+      handsReleasedAtProgress = animationProgress
+      handReleasePosition = { ...handPosition }
+    }
+  }
+  const releaseArmsTarget = handsReleased
+    ? handReleasePosition
+    : throwReleasePosition ? handPosition : armTarget
+  const armAlignment = handsReleased
+    ? smootherStep(math.clamp(
+      (animationProgress - handsReleasedAtProgress) / (1 - handsReleasedAtProgress),
+      0,
+      1
+    ))
+    : 0
+  const alignedArmElbow = cubicBezierPoint(waist, curveControl1, curveControl2, head, 0.58)
+  const alignedArmsTarget = cubicBezierPoint(waist, curveControl1, curveControl2, head, 0.16)
+  const armsTarget = {
+    x: math.lerp(releaseArmsTarget.x, alignedArmsTarget.x, armAlignment),
+    y: math.lerp(releaseArmsTarget.y, alignedArmsTarget.y, armAlignment)
   }
 
   ctx.save();

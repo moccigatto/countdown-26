@@ -4,7 +4,7 @@ import { createSequencePhysics } from "./physics.js"
 const { renderer, input, run } = createEngine()
 const { ctx, canvas } = renderer
 const physics = createSequencePhysics(canvas)
-const clipFlashDuration = 1.2
+const clipFlashDuration = 3
 let clipFlashElapsed = null
 let clipFlashTriggered = false
 
