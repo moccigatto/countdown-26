@@ -85,7 +85,9 @@ function cubicBezierPoint(start, control1, control2, end, t) {
 }
 
 function update(deltaTime) {
-  const { scale, offsetX, offsetY } = renderer.fitScene(sceneWidth, sceneHeight)
+  const scale = Math.min(canvas.width / sceneWidth, canvas.height / sceneHeight)
+  const offsetX = (canvas.width - sceneWidth * scale) / 2
+  const offsetY = (canvas.height - sceneHeight * scale) / 2
   const pointerX = (input.getX() - offsetX) / scale
   const pointerY = (input.getY() - offsetY) / scale
   const scenePointerX = (pointerX - sceneWidth / 2) / contentZoom + sceneWidth / 2

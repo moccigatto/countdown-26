@@ -160,7 +160,9 @@ function updateSpeedMultiplier(dt) {
 }
 
 function update(dt) {
-  const { scale: sceneScale, offsetX, offsetY } = renderer.fitScene(sceneWidth, sceneHeight)
+  const sceneScale = Math.min(canvas.width / sceneWidth, canvas.height / sceneHeight)
+  const offsetX = (canvas.width - sceneWidth * sceneScale) / 2
+  const offsetY = (canvas.height - sceneHeight * sceneScale) / 2
   const scale = sceneScale * contentZoom
   const contentOffsetX = offsetX + sceneWidth * (sceneScale - scale) / 2
   const contentOffsetY = offsetY + sceneHeight * (sceneScale - scale) / 2

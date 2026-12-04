@@ -143,7 +143,9 @@ function drawObject(object) {
 }
 
 function update(dt) {
-  const { scale, offsetX, offsetY } = renderer.fitScene(sceneWidth, sceneHeight)
+  const scale = Math.min(canvas.width / sceneWidth, canvas.height / sceneHeight)
+  const offsetX = (canvas.width - sceneWidth * scale) / 2
+  const offsetY = (canvas.height - sceneHeight * scale) / 2
   physics.update(
     dt,
     (input.getX() - offsetX) / scale,
