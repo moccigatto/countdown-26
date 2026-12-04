@@ -1,13 +1,14 @@
 import { createEngine } from "countdown-engine"
 import { solveLeg } from "./ik.ts"
 
-const { renderer, input, run, math } = createEngine()
+const { renderer, input, run, math, finish } = createEngine()
 const { ctx, canvas } = renderer
 
 const notchCount = 10
 const circleRadius = 120
 const maximumWeight = 5
 const finalAnimationDuration = 1.8
+const finishDelayDuration = 2
 const throwReleaseProgress = 0.55
 const throwFlightDuration = 0.4
 const armAlignmentProgress = 0.82
@@ -25,6 +26,7 @@ let progress = 0;
 let speed = 0;
 let finalAnimationStarted = false
 let finalAnimationElapsed = 0
+let finishDelayElapsed = 0
 let throwReleasePosition
 
 const svgObject = new Image()
@@ -120,10 +122,10 @@ function update(deltaTime) {
     if(progress === 0 || progress === 1) speed = 0
     currentY = constrainedY
   } else {
-    finalAnimationElapsed = Math.min(
-      finalAnimationElapsed + Math.max(deltaTime, 0),
-      finalAnimationDuration
-    )
+    const nextElapsed = finalAnimationElapsed + Math.max(deltaTime, 0)
+    finishDelayElapsed += Math.max(0, nextElapsed - finalAnimationDuration)
+    finalAnimationElapsed = Math.min(nextElapsed, finalAnimationDuration)
+    if(finishDelayElapsed >= finishDelayDuration) finish()
   }
 
   ctx.fillStyle = "white"

@@ -13,8 +13,10 @@ const targetClickRadius = 32
 const pathOffsetX = 40
 const hoverPathRadius = 32
 const cursorStopProximityPx = 160
-const autoSpeedPxPerSecond = 60
-const targetRushRate = 4
+const autoSpeedPxPerSecond = 90
+const targetRushSpeedPxPerSecond = 1200
+const minTargetRushDurationSeconds = 0.2
+const maxTargetRushDurationSeconds = 0.8
 const hoverStopRate = 5
 const pressedTargetDotDelaySeconds = 1.5
 const finalPointDelaySeconds = 2
@@ -40,6 +42,9 @@ let pressedTargetDots = [];
 let pointerWasDown = false;
 let movingToTargetDot = false;
 let movingTargetDistance = null;
+let movingTargetStartDistance = null;
+let movingTargetElapsed = 0;
+let movingTargetDuration = 0;
 let movingTargetDotIndex = -1;
 let completionDelayRemaining = null;
 let wormShrinking = false;
@@ -196,6 +201,13 @@ function update(dt) {
         });
         movingTargetDotIndex = clickedTargetDot;
         movingTargetDistance = getTargetDotDistance(clickedTargetDot, totalPathDistance);
+        movingTargetStartDistance = posAlongLine;
+        movingTargetElapsed = 0;
+        movingTargetDuration = math.clamp(
+          Math.abs(movingTargetDistance - posAlongLine) * scale / targetRushSpeedPxPerSecond,
+          minTargetRushDurationSeconds,
+          maxTargetRushDurationSeconds
+        );
         movingToTargetDot = true;
         wormDirection = movingTargetDistance >= posAlongLine ? 1 : -1;
         visibleTargetDot = getNextAvailableTargetDot();
@@ -206,16 +218,35 @@ function update(dt) {
       velocityAlongLine = 0;
     } else if(movingToTargetDot) {
       const previousPosition = posAlongLine;
-      const approach = 1 - Math.exp(-targetRushRate * dt);
-      posAlongLine += (movingTargetDistance - posAlongLine) * approach;
+      movingTargetElapsed = Math.min(
+        movingTargetDuration,
+        movingTargetElapsed + Math.max(dt, 0)
+      );
+      const progress = movingTargetDuration > 0
+        ? movingTargetElapsed / movingTargetDuration
+        : 1;
+      const rushDistance = movingTargetDistance - movingTargetStartDistance;
+      const rushDirection = Math.sign(rushDistance) || wormDirection;
+      const distancePx = Math.abs(rushDistance) * scale;
+      const finalSlope = distancePx > 0
+        ? Math.min(3, autoSpeedPxPerSecond * movingTargetDuration / distancePx)
+        : 0;
+      const easedProgress =
+        (finalSlope - 2) * progress ** 3
+        + (3 - finalSlope) * progress ** 2;
+      posAlongLine = math.lerp(
+        movingTargetStartDistance,
+        movingTargetDistance,
+        easedProgress
+      );
       posAlongLine = math.clamp(posAlongLine, 0, totalPathDistance);
       velocityAlongLine = dt > 0
         ? (posAlongLine - previousPosition) / dt
         : 0;
 
-      if(Math.abs((movingTargetDistance - posAlongLine) * scale) < 2) {
+      if(movingTargetElapsed >= movingTargetDuration) {
         posAlongLine = movingTargetDistance;
-        velocityAlongLine = 0;
+        velocityAlongLine = rushDirection * autoSpeedPxPerSecond / scale;
         movingToTargetDot = false;
         if(movingTargetDotIndex === 0) {
           completionDelayRemaining = finalPointDelaySeconds;
