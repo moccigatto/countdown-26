@@ -1,7 +1,9 @@
 import { createEngine } from "countdown-engine"
 import { createSequencePhysics } from "./physics.js"
+import { createWhiteTransition } from "../sequence-transition.js"
 
 const { renderer, input, run, finish, audio } = createEngine()
+const finishWithFade = createWhiteTransition(finish)
 const { ctx, canvas } = renderer
 const sceneWidth = 1280
 const sceneHeight = 720
@@ -155,7 +157,7 @@ function update(dt) {
     finishDelayElapsed += Math.max(dt, 0)
     if(finishDelayElapsed >= finishDelayDuration) {
       finishDelayElapsed = null
-      finish()
+      finishWithFade()
     }
   }
   if(physics.magnetsConnected && !clipFlashTriggered) {

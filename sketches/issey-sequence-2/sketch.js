@@ -1,7 +1,9 @@
 import { createEngine } from "countdown-engine"
 import { solveLeg } from "./ik.ts"
+import { createWhiteTransition } from "../sequence-transition.js"
 
 const { renderer, input, run, math, finish, audio, pixelRatio } = createEngine()
+const finishWithFade = createWhiteTransition(finish)
 const { ctx, canvas } = renderer
 
 const sceneWidth = 1280
@@ -148,7 +150,7 @@ function update(deltaTime) {
     const nextElapsed = finalAnimationElapsed + Math.max(deltaTime, 0)
     finishDelayElapsed += Math.max(0, nextElapsed - finalAnimationDuration)
     finalAnimationElapsed = Math.min(nextElapsed, finalAnimationDuration)
-    if(finishDelayElapsed >= finishDelayDuration) finish()
+    if(finishDelayElapsed >= finishDelayDuration) finishWithFade()
   }
 
   ctx.fillStyle = "white"

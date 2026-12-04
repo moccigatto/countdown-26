@@ -1,7 +1,9 @@
 import { createEngine } from "countdown-engine"
 import { imgToPoints } from "./svgparse.ts"
+import { createWhiteTransition } from "../sequence-transition.js"
 
 const { renderer, run, math, input, finish, audio, pixelRatio } = createEngine()
+const finishWithFade = createWhiteTransition(finish)
 const { ctx, canvas } = renderer
 
 const sceneWidth = 1280
@@ -410,7 +412,7 @@ function update(dt) {
   }
 
   ctx.restore()
-  if(wormShrinking && wormShrinkElapsed >= shrinkDurationSeconds) finish()
+  if(wormShrinking && wormShrinkElapsed >= shrinkDurationSeconds) finishWithFade()
 }
 
 run(update)

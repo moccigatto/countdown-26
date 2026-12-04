@@ -1,8 +1,10 @@
 import { createEngine } from "countdown-engine"
 import { DragManager } from "countdown-utils"
 import { bendAngle, XpbdPhysics } from "./xpbdPhysics"
+import { createWhiteTransition } from "../sequence-transition.js"
 
 const { renderer, input, run, finish, audio, pixelRatio } = createEngine()
+const finishWithFade = createWhiteTransition(finish)
 const { ctx, canvas } = renderer
 const sceneWidth = 1280
 const sceneHeight = 720
@@ -249,7 +251,7 @@ function update(dt) {
 
   if(assemblyDropped
     && physics.bodies.every(body => body.positionY - body.radius > sceneHeight)) {
-    finish()
+    finishWithFade()
   }
   ctx.restore()
 }
