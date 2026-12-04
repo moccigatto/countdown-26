@@ -1,7 +1,7 @@
 import { createEngine } from "countdown-engine"
 import { DragManager } from "countdown-utils"
 import { bendAngle, XpbdPhysics } from "./xpbdPhysics"
-import { createWhiteTransition } from "../sequence-transition.js"
+import { createWhiteTransition } from "../issey-sequence-0/sequence-transition.js"
 
 const { renderer, input, run, finish, audio, pixelRatio } = createEngine()
 const finishWithFade = createWhiteTransition(finish)

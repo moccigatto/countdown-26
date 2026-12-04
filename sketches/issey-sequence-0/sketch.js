@@ -1,6 +1,6 @@
 import { createEngine } from "countdown-engine"
 import { createSequencePhysics } from "./physics.js"
-import { createWhiteTransition } from "../sequence-transition.js"
+import { createWhiteTransition } from "./sequence-transition.js"
 
 const { renderer, input, run, finish, audio } = createEngine()
 const finishWithFade = createWhiteTransition(finish)
